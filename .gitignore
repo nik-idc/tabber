@@ -1,0 +1,13 @@
+# Personal notes, old drafts and assets. Not part of the app.
+notes/
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+playwright-report/
+test-results/

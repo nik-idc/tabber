@@ -1,0 +1,21 @@
+# Folders that hold the workspace's packages.
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain protection. See https://pnpm.io/supply-chain-security.
+
+# Refuse package versions published less than 7 days ago (in minutes).
+minimumReleaseAge: 10080
+
+# Our own packages skip the waiting period.
+minimumReleaseAgeExclude:
+  - "@atikincode/tabui"
+
+# Fail the install if a package's publishing trust level drops between
+# versions, for example from a CI-verified publish to a manual one.
+trustPolicy: no-downgrade
+
+# Packages allowed to run install scripts. Anything not listed is blocked.
+# Add entries only after checking what the script does.
+allowBuilds: {}

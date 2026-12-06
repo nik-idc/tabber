@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <mask id="door">
+    <rect width="64" height="64" fill="white"/>
+    <rect x="28" y="40" width="8" height="24" fill="black"/>
+  </mask>
+  <path d="M32 9.5 54.5 26.5H46.5V54.5H17.5V26.5H9.5Z" stroke="black" stroke-width="3" stroke-linejoin="round" mask="url(#door)"/>
+</svg>
