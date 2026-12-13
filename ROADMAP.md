@@ -37,13 +37,14 @@ you can rename, delete, and reorder them; and the order survives a reload.
 - Page at `/tab/:tabId`, opened by clicking a tab card.
 - The TabUI editor, mounted and cleaned up correctly.
 - Autosave to IndexedDB, with a "Saved" or "Saving…" indicator.
-- Edit the tab's title and artist.
+- Title and artist are edited in TabUI's score panel. Autosave copies them to
+  the tab's summary, so My tabs shows them.
 - Import and export: TabUI files (`.tabui.json`) and MusicXML. Importing
   copies the file into the browser's storage; exporting downloads a copy.
   Editing the original file in place is for the desktop app.
-- Edit and view-only modes.
 - A "not found" message for a tab ID that doesn't exist.
-- Credits for TabUI's sound samples (their licenses require it).
+- Sound samples from FluidR3 (TabUI's demo default), with credits. Its MIT
+  license requires them.
 
 **Done when:** you can open a tab, edit it, reload, and find your changes;
 and a file exported from Tabber imports back unchanged.
@@ -82,7 +83,7 @@ available on any device.
    schema: users, sessions, tabs.
 2. **Auth.** Sign up, log in, log out, with session cookies.
 3. **Tabs on the server.** Create, read, update, delete. Visibility: private,
-   unlisted, public.
+   unlisted, public. Other people's tabs open in TabUI's view-only mode.
 4. **Trash.** Deleting a tab moves it to the trash, where it can be restored
    for 30 days before it's wiped. Works for local tabs too. Replaces the
    "Delete tab?" prompt with "Tab deleted. Undo".

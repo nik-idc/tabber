@@ -1,5 +1,6 @@
 import { createBrowserRouter, redirect } from "react-router";
 import { RootLayout } from "./layouts/RootLayout";
+import { CreditsPage } from "./pages/CreditsPage";
 import { MyTabsPage, myTabsAction, myTabsLoader } from "./pages/MyTabsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
@@ -16,6 +17,12 @@ export const router = createBrowserRouter([
         loader: myTabsLoader,
         action: myTabsAction,
       },
+      {
+        path: "tab/:tabId",
+        // Downloads the page's code (and TabUI) the first time a tab opens.
+        lazy: () => import("./pages/TabPage"),
+      },
+      { path: "credits", Component: CreditsPage },
       { path: "*", Component: NotFoundPage },
     ],
   },

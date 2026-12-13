@@ -25,6 +25,15 @@ const compareBy: Record<TabSort, (a: TabSummary, b: TabSummary) => number> = {
     a.title.localeCompare(b.title),
 };
 
+/** Returns a tab's score, or undefined if the tab doesn't exist. */
+export async function getScore(
+  id: string,
+): Promise<SerializedScoreV1 | undefined> {
+  const db = await openDb();
+  const store = db.transaction(SCORES_STORE).objectStore(SCORES_STORE);
+  return requestToPromise<SerializedScoreV1 | undefined>(store.get(id));
+}
+
 /** Returns all tabs, sorted. */
 export async function listTabs(
   sort: TabSort = "custom",
@@ -35,11 +44,32 @@ export async function listTabs(
   return tabs.sort(compareBy[sort]);
 }
 
-/** Creates a tab with an empty score and returns it. */
-export async function createTab(): Promise<TabSummary> {
-  // Loaded only when needed, so TabUI isn't part of every page's download.
-  const { Score, serializeScore } = await import("@atikincode/tabui");
-  const score = serializeScore(new Score([], DEFAULT_TAB_TITLE, ""));
+/**
+ * Returns the title and artist to show for a score. They're edited in TabUI,
+ * so the score is where they come from. An empty title becomes the default
+ * title.
+ */
+function titleAndArtist(score: SerializedScoreV1) {
+  return {
+    title: score.name.trim() || DEFAULT_TAB_TITLE,
+    artist: score.artist.trim(),
+  };
+}
+
+/**
+ * Creates a tab and returns it. Without a score, the tab starts empty. With
+ * one, for example from an imported file, the tab gets that score and its
+ * title and artist.
+ */
+export async function createTab(
+  score?: SerializedScoreV1,
+): Promise<TabSummary> {
+  if (score === undefined) {
+    // Loaded only when needed, so TabUI isn't part of every page's download.
+    const { Score, serializeScore } = await import("@atikincode/tabui");
+    score = serializeScore(new Score([], DEFAULT_TAB_TITLE, ""));
+  }
+  const { title, artist } = titleAndArtist(score);
 
   const db = await openDb();
   const transaction = db.transaction([TABS_STORE, SCORES_STORE], "readwrite");
@@ -55,15 +85,17 @@ export async function createTab(): Promise<TabSummary> {
   const now = new Date().toISOString();
   const tab: TabSummary = {
     id: crypto.randomUUID(),
-    title: DEFAULT_TAB_TITLE,
-    artist: "",
+    title,
+    artist,
     position,
     createdAt: now,
     updatedAt: now,
   };
 
   tabs.add(tab);
-  transaction.objectStore(SCORES_STORE).add(score, tab.id);
+  transaction
+    .objectStore(SCORES_STORE)
+    .add({ ...score, name: title, artist }, tab.id);
   await transactionDone(transaction);
   return tab;
 }
@@ -100,6 +132,35 @@ export async function updateTab(
 
   tabs.put({ ...tab, title, artist, updatedAt: new Date().toISOString() });
   scores.put({ ...score, name: title, artist }, id);
+  await transactionDone(transaction);
+}
+
+/**
+ * Saves a tab's score, and copies its title and artist into the tab's
+ * summary. An empty title becomes the default title.
+ *
+ * You don't have to wait for a save to finish. Saves happen in the order
+ * you call them, and a later read always sees them. (IndexedDB does this.)
+ */
+export async function saveScore(
+  id: string,
+  score: SerializedScoreV1,
+): Promise<void> {
+  const db = await openDb();
+  const transaction = db.transaction([TABS_STORE, SCORES_STORE], "readwrite");
+  const tabs = transaction.objectStore(TABS_STORE);
+
+  const tab = await requestToPromise<TabSummary | undefined>(tabs.get(id));
+  if (!tab) {
+    transaction.abort();
+    throw new Error(`Tab ${id} doesn't exist.`);
+  }
+
+  const { title, artist } = titleAndArtist(score);
+  tabs.put({ ...tab, title, artist, updatedAt: new Date().toISOString() });
+  transaction
+    .objectStore(SCORES_STORE)
+    .put({ ...score, name: title, artist }, id);
   await transactionDone(transaction);
 }
 

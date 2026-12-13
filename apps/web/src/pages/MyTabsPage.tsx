@@ -1,8 +1,13 @@
+import { useRef } from "react";
 import {
   Form,
+  Link,
+  redirect,
+  useActionData,
   useFetcher,
   useLoaderData,
   useSearchParams,
+  useSubmit,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
 } from "react-router";
@@ -18,6 +23,7 @@ import {
   type TabChanges,
   type TabSort,
 } from "../data/tabs";
+import { TAB_FILE_ACCEPT, TabFileError, readTabFile } from "../files/tabFiles";
 import { cn } from "../utils/cn";
 
 const SORT_LABELS: Record<TabSort, string> = {
@@ -63,16 +69,54 @@ export async function myTabsAction({ request }: ActionFunctionArgs) {
     case "delete":
       await deleteTab(id);
       break;
+    case "import":
+      return importTab(form.get("file"));
     default:
       throw new Error(`Unknown intent: ${String(intent)}`);
   }
   return null;
 }
 
+/**
+ * Creates a tab from an imported file. A clean import opens the new tab. If
+ * something was left out, or the file can't be read, the page stays and
+ * shows why.
+ */
+async function importTab(file: FormDataEntryValue | null) {
+  if (!(file instanceof File) || file.size === 0) {
+    return { outcome: "error", error: "Choose a file to import." } as const;
+  }
+
+  let result;
+  try {
+    result = await readTabFile(file);
+  } catch (error) {
+    if (error instanceof TabFileError) {
+      return { outcome: "error", error: error.message } as const;
+    }
+    throw error;
+  }
+
+  const tab = await createTab(result.score);
+  if (result.warnings.length === 0) {
+    return redirect(`/tab/${tab.id}`);
+  }
+  return {
+    outcome: "warnings",
+    imported: tab,
+    warnings: result.warnings,
+  } as const;
+}
+
 export function MyTabsPage() {
   const { tabs, sort } = useLoaderData<typeof myTabsLoader>();
   const [, setSearchParams] = useSearchParams();
   const moveFetcher = useFetcher();
+  // What the last import returned, if it didn't open the new tab. Cleared by
+  // the next form submission, such as "New tab".
+  const actionData = useActionData<typeof myTabsAction>();
+  const submit = useSubmit();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   function moveTabTo(id: string, toIndex: number) {
     void moveFetcher.submit(
@@ -82,7 +126,7 @@ export function MyTabsPage() {
   }
 
   return (
-    <div className="flex items-start justify-between gap-8">
+    <div className="mx-auto flex max-w-6xl items-start justify-between gap-8 p-6">
       <section className="flex flex-1 flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-bold">My tabs</h1>
@@ -109,6 +153,36 @@ export function MyTabsPage() {
                 ))}
               </select>
             </label>
+            {/*
+              The file input is hidden; the button opens its file picker.
+              Picking a file sends the form right away. `multipart/form-data`
+              is the encoding that can carry a file.
+            */}
+            <Form method="post" encType="multipart/form-data">
+              <input type="hidden" name="intent" value="import" />
+              <input
+                ref={fileInputRef}
+                type="file"
+                name="file"
+                accept={TAB_FILE_ACCEPT}
+                hidden
+                onChange={(event) => {
+                  void submit(event.currentTarget.form);
+                  // Lets you pick the same file again after an error.
+                  event.currentTarget.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={cn(
+                  "rounded-md border border-border px-3 py-1.5 font-medium",
+                  "transition-colors hover:bg-surface",
+                )}
+              >
+                Import
+              </button>
+            </Form>
             <Form method="post">
               <input type="hidden" name="intent" value="create" />
               <button
@@ -123,6 +197,34 @@ export function MyTabsPage() {
             </Form>
           </div>
         </div>
+
+        {actionData?.outcome === "error" && (
+          <p role="alert" className="text-danger">
+            {actionData.error}
+          </p>
+        )}
+        {actionData?.outcome === "warnings" && (
+          <div
+            role="status"
+            className="flex flex-col gap-2 rounded-md border border-border p-4"
+          >
+            <p>
+              Imported <strong>{actionData.imported.title}</strong>, but some of
+              it was left out:
+            </p>
+            <ul className="list-disc pl-6 text-sm text-muted">
+              {actionData.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+            <Link
+              to={`/tab/${actionData.imported.id}`}
+              className="self-start text-accent hover:underline"
+            >
+              Open {actionData.imported.title}
+            </Link>
+          </div>
+        )}
 
         {tabs.length === 0 ? (
           <p className="text-muted">No tabs yet. Create one to get started.</p>

@@ -15,6 +15,9 @@
   --color-muted: #98989f;
   --color-accent: #ffc6ad;
   --color-danger: #f66f81;
+
+  /* The header's height, as `h-header`. Pages that fill the window subtract it. */
+  --spacing-header: 3.5rem;
 }
 
 @layer base {
