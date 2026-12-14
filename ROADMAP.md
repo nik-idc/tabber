@@ -52,8 +52,12 @@ and a file exported from Tabber imports back unchanged.
 ### 0.3: Settings page
 
 - Page at `/settings`.
-- Theme: light, dark, or follow the system. Applies to both Tabber and TabUI.
+- Mode: light, dark, or follow the system.
+- Theme presets: pick one light theme and one dark theme, shown as cards in
+  each theme's colors. The mode decides which one shows. Applies to both
+  Tabber and TabUI.
 - Settings are remembered across reloads.
+- Later: a theme builder for custom themes.
 
 **Done when:** switching the theme changes the whole app immediately and
 survives a reload.

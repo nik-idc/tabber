@@ -195,8 +195,8 @@ importers:
   apps/web:
     dependencies:
       '@atikincode/tabui':
-        specifier: 0.5.1
-        version: 0.5.1
+        specifier: 0.7.0
+        version: 0.7.0
       '@dnd-kit/dom':
         specifier: 0.5.3
         version: 0.5.3
@@ -264,8 +264,8 @@ importers:
 
 packages:
 
-  '@atikincode/tabui@0.5.1':
-    resolution: {integrity: sha512-ZKHryswG9RkuChpNhUT+9WZv4UWEtfSZrcNTUWSTPN21qjuXRBP4I4mCXOjPCYB0ia9pzUdv3r/rJCNvhZDIGw==}
+  '@atikincode/tabui@0.7.0':
+    resolution: {integrity: sha512-xXuyGE+n4NKlWUYbCKAkwL5tYI5vn6IzggHl1zrDq4s+r62OQHqXk75VONLDJQPrapxn9f61QcXJ+XhRl95Rrw==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -1665,7 +1665,7 @@ packages:
 
 snapshots:
 
-  '@atikincode/tabui@0.5.1': {}
+  '@atikincode/tabui@0.7.0': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:

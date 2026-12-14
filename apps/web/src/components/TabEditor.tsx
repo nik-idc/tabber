@@ -14,36 +14,6 @@ import {
 import "@atikincode/tabui/styles.css";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-/**
- * TabUI's colors. They match Tabber's own colors in `index.css`, which come
- * from TabUI's dark demo theme.
- */
-const theme: TabUIConfig["theme"] = {
-  ui: {
-    colors: {
-      background: "#1b1b1f",
-      surface: "#202127",
-      surfaceAlt: "#2e2e32",
-      border: "#3c3f44",
-      text: "#dfdfd6",
-      hover: "#32363f",
-      applied: "#dfdfd626",
-    },
-    radius: "6px",
-  },
-  notation: {
-    colors: {
-      ink: "#c8c8c0",
-      text: "#dfdfd6",
-      noteBackground: "#1b1b1f",
-      selectionStroke: "#98989f",
-      selectionFill: "#98989f26",
-      cursor: "#ffffff",
-      danger: "#f66f81",
-    },
-  },
-};
-
 /** Where the FluidR3 samples live, in `public/samples/fluidr3/`. */
 const SAMPLES_URL = `${import.meta.env.BASE_URL}samples/fluidr3/`;
 
@@ -115,9 +85,9 @@ export function TabEditor({ score, onEdit }: TabEditorProps) {
     // A new editor for every setup, removed again in the cleanup below. In
     // development, StrictMode runs setup, cleanup, and setup again, so this
     // must work twice in a row. The score keeps its edits either way.
+    // No `theme` here: the colors come from CSS (`.tu-editor` in
+    // `index.css`), so they follow the theme without restarting the editor.
     const editor = new TabUIEditor(root, score, {
-      assets: { variant: "dark" },
-      theme,
       interaction: { mode: TabUIEditorMode.Edit },
       layout: { mode: TabUILayoutMode.Wrapped },
       playback,

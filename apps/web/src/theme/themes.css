@@ -1,0 +1,158 @@
+/*
+ * Theme palettes. Each light theme fills the `--light-*` variables, and each
+ * dark theme fills the `--dark-*` ones. `index.css` turns each pair into one
+ * color with `light-dark()`, so the page shows the light or the dark pick.
+ *
+ * The `<html>` element names the picks with `data-light-theme` and
+ * `data-dark-theme` (see `appearance.ts`). Without them, `:root` gives the
+ * Light and Dark themes. A theme's selector comes after `:root`, so it wins.
+ *
+ * Keep the ids in sync with `themes.ts`. Colors come from TabUI's demo
+ * themes, adjusted so text has at least 4.5:1 contrast (WCAG AA).
+ *
+ * Variables:
+ * - page, surface, surface-alt, border, hover, fg, muted, accent, danger:
+ *   Tabber's colors (see `index.css`), also used by TabUI's interface.
+ * - applied: TabUI's active or applied buttons.
+ * - ink, note-text, selection, selection-fill, cursor:
+ *   TabUI's notation.
+ */
+
+/* Light themes */
+
+:root,
+[data-light-theme="light"] {
+  --light-page: #ffffff;
+  --light-surface: #f6f6f7;
+  --light-surface-alt: #ebebef;
+  --light-border: #c2c2c4;
+  --light-hover: #e2e2e3;
+  --light-fg: #3c3c43;
+  --light-muted: #67676c;
+  --light-accent: #c2410c;
+  --light-danger: #c62828;
+  --light-applied: #3c3c4326;
+  --light-ink: #3c3c43;
+  --light-note-text: #1b1b1f;
+  --light-selection: #67676c;
+  --light-selection-fill: #67676c1f;
+  --light-cursor: #1b1b1f;
+}
+
+/* Deep navy on a pale morning sky, with sunrise orange. */
+[data-light-theme="dawn"] {
+  --light-page: #eef4fc;
+  --light-surface: #f8fbff;
+  --light-surface-alt: #dbe6f5;
+  --light-border: #a9bcd6;
+  --light-hover: #ffdcc2;
+  --light-fg: #0f172a;
+  --light-muted: #475569;
+  --light-accent: #c2410c;
+  --light-danger: #b91c1c;
+  --light-applied: #f9731633;
+  --light-ink: #0f172a;
+  --light-note-text: #0f172a;
+  --light-selection: #ea580c;
+  --light-selection-fill: #fb923c22;
+  --light-cursor: #e11d48;
+}
+
+/* Brown ink on warm paper. */
+[data-light-theme="paper"] {
+  --light-page: #f4efe6;
+  --light-surface: #fffdf8;
+  --light-surface-alt: #ebe2d2;
+  --light-border: #c8b79c;
+  --light-hover: #e2d3ba;
+  --light-fg: #433422;
+  --light-muted: #6f5b45;
+  --light-accent: #9a3412;
+  --light-danger: #b91c1c;
+  --light-applied: #b0896855;
+  --light-ink: #433422;
+  --light-note-text: #433422;
+  --light-selection: #9a3412;
+  --light-selection-fill: #b0896833;
+  --light-cursor: #7c3aed;
+}
+
+/* Dark themes */
+
+:root,
+[data-dark-theme="dark"] {
+  --dark-page: #1b1b1f;
+  --dark-surface: #202127;
+  --dark-surface-alt: #2e2e32;
+  --dark-border: #3c3f44;
+  --dark-hover: #32363f;
+  --dark-fg: #dfdfd6;
+  --dark-muted: #98989f;
+  --dark-accent: #ffc6ad;
+  --dark-danger: #f66f81;
+  --dark-applied: #dfdfd626;
+  --dark-ink: #c8c8c0;
+  --dark-note-text: #dfdfd6;
+  --dark-selection: #98989f;
+  --dark-selection-fill: #98989f26;
+  --dark-cursor: #ffffff;
+}
+
+/* Pale blue on night navy, with amber. */
+[data-dark-theme="midnight"] {
+  --dark-page: #0f172a;
+  --dark-surface: #111827;
+  --dark-surface-alt: #1f2937;
+  --dark-border: #334155;
+  --dark-hover: #1e3a8a;
+  --dark-fg: #e5eefb;
+  --dark-muted: #94a3b8;
+  --dark-accent: #f59e0b;
+  --dark-danger: #f87171;
+  --dark-applied: #2563eb55;
+  --dark-ink: #e5eefb;
+  --dark-note-text: #e5eefb;
+  --dark-selection: #f59e0b;
+  --dark-selection-fill: #f8fafc22;
+  --dark-cursor: #38bdf8;
+}
+
+/* Neutral grays with gold. */
+[data-dark-theme="obsidian"] {
+  --dark-page: #1a1a1a;
+  --dark-surface: #252525;
+  --dark-surface-alt: #333333;
+  --dark-border: #4a4a4a;
+  --dark-hover: #4d3a0d;
+  --dark-fg: #d4d4d4;
+  --dark-muted: #9a9a9a;
+  --dark-accent: #e0a030;
+  --dark-danger: #f26b6b;
+  --dark-applied: #a3620044;
+  --dark-ink: #d4d4d4;
+  --dark-note-text: #d4d4d4;
+  --dark-selection: #e0a030;
+  --dark-selection-fill: #a3620022;
+  --dark-cursor: #d4d4d4;
+}
+
+/*
+ * A theme card on the Settings page carries its theme's attribute, so the
+ * variables above take that theme's values inside the card. The card reads
+ * them through `--preview-*`, whichever kind of theme it shows.
+ */
+.theme-preview[data-light-theme] {
+  --preview-page: var(--light-page);
+  --preview-surface: var(--light-surface);
+  --preview-border: var(--light-border);
+  --preview-fg: var(--light-fg);
+  --preview-accent: var(--light-accent);
+}
+
+.theme-preview[data-dark-theme] {
+  --preview-page: var(--dark-page);
+  --preview-surface: var(--dark-surface);
+  --preview-border: var(--dark-border);
+  --preview-fg: var(--dark-fg);
+  --preview-accent: var(--dark-accent);
+}

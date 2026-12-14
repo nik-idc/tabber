@@ -1,20 +1,30 @@
 @import "tailwindcss";
+@import "./theme/themes.css";
 
 /*
  * App colors. Each `--color-*` variable becomes a set of Tailwind classes:
  * `--color-surface` gives `bg-surface`, `text-surface`, `border-surface`, and
- * so on. Values match TabUI's dark demo theme.
+ * so on.
+ *
+ * `light-dark(light, dark)` picks one of its two values from the page's
+ * `color-scheme`, which is set below. The two values come from the picked
+ * light and dark themes (see `theme/themes.css`). So switching the mode or a
+ * theme needs no other CSS.
+ * https://developer.mozilla.org/docs/Web/CSS/color_value/light-dark
  */
 @theme {
-  --color-page: #1b1b1f;
-  --color-surface: #202127;
-  --color-surface-alt: #2e2e32;
-  --color-border: #3c3f44;
-  --color-hover: #32363f;
-  --color-fg: #dfdfd6;
-  --color-muted: #98989f;
-  --color-accent: #ffc6ad;
-  --color-danger: #f66f81;
+  --color-page: light-dark(var(--light-page), var(--dark-page));
+  --color-surface: light-dark(var(--light-surface), var(--dark-surface));
+  --color-surface-alt: light-dark(
+    var(--light-surface-alt),
+    var(--dark-surface-alt)
+  );
+  --color-border: light-dark(var(--light-border), var(--dark-border));
+  --color-hover: light-dark(var(--light-hover), var(--dark-hover));
+  --color-fg: light-dark(var(--light-fg), var(--dark-fg));
+  --color-muted: light-dark(var(--light-muted), var(--dark-muted));
+  --color-accent: light-dark(var(--light-accent), var(--dark-accent));
+  --color-danger: light-dark(var(--light-danger), var(--dark-danger));
 
   /* The header's height, as `h-header`. Pages that fill the window subtract it. */
   --spacing-header: 3.5rem;
@@ -22,14 +32,66 @@
 
 @layer base {
   html {
-    /* Dark scrollbars and form controls. */
-    color-scheme: dark;
+    /*
+     * Follows the operating system: light or dark colors, scrollbars, and
+     * form controls. A mode picked in Settings sets `data-mode` (see
+     * `theme/appearance.ts`), which overrides this.
+     */
+    color-scheme: light dark;
     background-color: var(--color-page);
     color: var(--color-fg);
+  }
+
+  html[data-mode="light"] {
+    color-scheme: light;
+  }
+
+  html[data-mode="dark"] {
+    color-scheme: dark;
   }
 
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+}
+
+/*
+ * TabUI's editor in Tabber's colors, through TabUI's public `--tu-*`
+ * variables. They follow the mode and the themes like the rest of the page.
+ * The editor's background is the page's, so it blends in.
+ *
+ * Not inside `@layer` on purpose: TabUI's own CSS isn't in a layer, and
+ * unlayered CSS always beats layered CSS. TabUI's defaults have zero
+ * specificity, so this rule wins over them.
+ */
+.tu-editor {
+  --tu-color-background: var(--color-page);
+  --tu-color-surface: var(--color-surface);
+  --tu-color-surface-alt: var(--color-surface-alt);
+  --tu-color-border: var(--color-border);
+  --tu-color-text: var(--color-fg);
+  --tu-color-text-muted: var(--color-muted);
+  --tu-color-hover: var(--color-hover);
+  --tu-color-accent: var(--color-accent);
+  --tu-color-applied: light-dark(var(--light-applied), var(--dark-applied));
+  --tu-radius: 6px;
+  --tu-font-family: var(--font-sans);
+
+  --tu-notation-font-family: var(--font-sans);
+  --tu-notation-ink: light-dark(var(--light-ink), var(--dark-ink));
+  --tu-notation-text: light-dark(var(--light-note-text), var(--dark-note-text));
+  /* Notation sits on a surface panel, so fret numbers do too. */
+  --tu-notation-note-background: var(--color-surface);
+  --tu-notation-selection-stroke: light-dark(
+    var(--light-selection),
+    var(--dark-selection)
+  );
+  --tu-notation-selection-fill: light-dark(
+    var(--light-selection-fill),
+    var(--dark-selection-fill)
+  );
+  --tu-notation-selection-block-fill: var(--tu-notation-selection-fill);
+  --tu-notation-cursor: light-dark(var(--light-cursor), var(--dark-cursor));
+  --tu-notation-danger: var(--color-danger);
 }

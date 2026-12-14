@@ -1,4 +1,4 @@
-// The only data module that pages import. Today every call goes to the
+// The only tab data module that pages import. Today every call goes to the
 // browser's storage (`local/`). In Phase 1, calls for logged-in users go to
 // the server instead, and this file picks which one to use. Pages don't change.
 //

@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tabber</title>
+    <!--
+      Applies the saved appearance before the page paints, so it never
+      flashes the wrong colors. Does what `src/theme/appearance.ts` does, with
+      the key from `src/data/settings.ts`. Nothing saved means "follow the
+      system" with the default themes, which CSS handles alone. An unknown
+      theme id matches no CSS, so it also gets the default theme.
+    -->
+    <script>
+      try {
+        const saved = JSON.parse(localStorage.getItem("tabber-appearance"));
+        const root = document.documentElement;
+        if (saved.mode === "light" || saved.mode === "dark") {
+          root.dataset.mode = saved.mode;
+        }
+        if (typeof saved.lightTheme === "string") {
+          root.dataset.lightTheme = saved.lightTheme;
+        }
+        if (typeof saved.darkTheme === "string") {
+          root.dataset.darkTheme = saved.darkTheme;
+        }
+      } catch {
+        // Nothing saved (`saved` is null), broken JSON, or blocked storage:
+        // keep the defaults.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

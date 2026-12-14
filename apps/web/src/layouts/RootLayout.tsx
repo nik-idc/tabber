@@ -23,15 +23,18 @@ export function RootLayout() {
           >
             Tabber
           </Link>
-          {/* `flex-1` fills the row, so `ml-auto` pushes Credits right. */}
+          {/* `flex-1` fills the row, so `ml-auto` pushes the rest right. */}
           <nav className="flex flex-1 gap-6">
             <NavLink to="/me" className={navLinkClass}>
               My tabs
             </NavLink>
             <NavLink
-              to="/credits"
+              to="/settings"
               className={(state) => cn(navLinkClass(state), "ml-auto")}
             >
+              Settings
+            </NavLink>
+            <NavLink to="/credits" className={navLinkClass}>
               Credits
             </NavLink>
           </nav>
