@@ -15,5 +15,6 @@ export {
   listTabs,
   moveTab,
   saveScore,
+  searchTabs,
   updateTab,
 } from "./local/tabs";

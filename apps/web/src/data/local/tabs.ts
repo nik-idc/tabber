@@ -2,6 +2,7 @@
 // `data/tabs.ts`, never directly.
 
 import type { SerializedScoreV1 } from "@atikincode/tabui";
+import { normalizeText, getQueryWords } from "../../utils/searchText";
 import type { TabChanges, TabSort, TabSummary } from "../types";
 import {
   SCORES_STORE,
@@ -42,6 +43,55 @@ export async function listTabs(
   const store = db.transaction(TABS_STORE).objectStore(TABS_STORE);
   const tabs = await requestToPromise<TabSummary[]>(store.getAll());
   return tabs.sort(compareBy[sort]);
+}
+
+/**
+ * Returns the tabs whose title or artist contains every word of `query`.
+ * Case and accents don't matter: "beyonce halo" finds "Halo" by "Beyoncé".
+ * An empty query finds nothing.
+ *
+ * Best matches come first (see `searchRank`), then by title.
+ *
+ * Reads every tab, which is fine for one person's tabs. The server version
+ * (Phase 2) searches in the database instead.
+ */
+export async function searchTabs(query: string): Promise<TabSummary[]> {
+  const words = getQueryWords(query);
+  if (words.length === 0) {
+    return [];
+  }
+  const tabs = await listTabs("title");
+  const ranked = tabs
+    .map((tab) => ({ tab, rank: searchRank(tab, words) }))
+    .filter((result) => result.rank !== undefined);
+  // `sort` is stable, so tabs with the same rank stay sorted by title.
+  ranked.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  return ranked.map((result) => result.tab);
+}
+
+/**
+ * How well a tab matches the query's words. Lower is better; undefined
+ * means no match.
+ * - 0: the title starts with the query ("enter s" for "Enter Sandman").
+ * - 1: every word starts a word of the title or artist ("sand" for
+ *   "Enter Sandman").
+ * - 2: every word is somewhere in the title or artist ("andma").
+ */
+function searchRank(tab: TabSummary, words: string[]) {
+  const text = normalizeText(`${tab.title} ${tab.artist}`);
+  if (!words.every((word) => text.includes(word))) {
+    return undefined;
+  }
+  if (normalizeText(tab.title).startsWith(words.join(" "))) {
+    return 0;
+  }
+  // Anything but letters and digits separates words, so "dc" starts a word
+  // of "AC/DC".
+  const textWords = text.split(/[^\p{L}\p{N}]+/u);
+  if (words.every((word) => textWords.some((w) => w.startsWith(word)))) {
+    return 1;
+  }
+  return 2;
 }
 
 /**

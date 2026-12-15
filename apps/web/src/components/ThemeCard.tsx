@@ -1,3 +1,5 @@
+import { cn } from "../utils/cn";
+
 type ThemeCardProps = {
   /** "light" or "dark": which kind of theme this card shows. */
   kind: "light" | "dark";
@@ -45,7 +47,12 @@ export function ThemeCard({
         aria-hidden="true"
         data-light-theme={kind === "light" ? id : undefined}
         data-dark-theme={kind === "dark" ? id : undefined}
-        className="theme-preview block rounded-lg border-2 border-border bg-(--preview-page) p-4 transition-colors peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+        className={cn(
+          "theme-preview block rounded-lg border-2 border-border p-4",
+          "bg-(--preview-page) transition-colors peer-checked:border-accent",
+          "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
+          "peer-focus-visible:outline-accent",
+        )}
       >
         <span className="flex flex-col gap-2 rounded-md border border-(--preview-border) bg-(--preview-surface) p-3">
           <span className="text-sm font-semibold text-(--preview-fg)">Aa</span>

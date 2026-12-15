@@ -3,6 +3,7 @@ import { RootLayout } from "./layouts/RootLayout";
 import { CreditsPage } from "./pages/CreditsPage";
 import { MyTabsPage, myTabsAction, myTabsLoader } from "./pages/MyTabsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { SearchPage, searchLoader } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 export const router = createBrowserRouter([
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
         // Downloads the page's code (and TabUI) the first time a tab opens.
         lazy: () => import("./pages/TabPage"),
       },
+      { path: "search", Component: SearchPage, loader: searchLoader },
       { path: "settings", Component: SettingsPage },
       { path: "credits", Component: CreditsPage },
       { path: "*", Component: NotFoundPage },
