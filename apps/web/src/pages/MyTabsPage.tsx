@@ -144,7 +144,10 @@ export function MyTabsPage() {
                     { replace: true },
                   )
                 }
-                className="rounded-md border border-border bg-surface px-2 py-1.5 text-fg"
+                className={cn(
+                  "rounded-md border border-border bg-surface px-2 py-1.5",
+                  "text-base text-fg",
+                )}
               >
                 {TAB_SORTS.map((option) => (
                   <option key={option} value={option}>
@@ -177,7 +180,7 @@ export function MyTabsPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
                   "rounded-md border border-border px-3 py-1.5 font-medium",
-                  "transition-colors hover:bg-surface",
+                  "cursor-pointer transition-colors hover:bg-surface",
                 )}
               >
                 Import
@@ -188,7 +191,9 @@ export function MyTabsPage() {
               <button
                 type="submit"
                 className={cn(
-                  "rounded-md bg-accent px-3 py-1.5 font-medium text-page",
+                  // The invisible border makes it as tall as Import.
+                  "rounded-md border border-transparent bg-accent px-3 py-1.5",
+                  "cursor-pointer font-medium text-page",
                   "transition-opacity hover:opacity-90",
                 )}
               >

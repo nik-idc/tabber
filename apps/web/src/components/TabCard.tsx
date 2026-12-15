@@ -119,8 +119,8 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
             type="button"
             onClick={() => setIsConfirmingDelete(true)}
             className={cn(
-              "relative rounded-md px-2 py-1 text-sm text-muted",
-              "transition-colors hover:bg-surface-alt hover:text-fg",
+              "relative rounded-md px-2 py-1 text-sm text-danger",
+              "transition-colors hover:bg-surface-alt",
             )}
           >
             Delete

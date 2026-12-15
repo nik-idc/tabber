@@ -37,10 +37,7 @@ export function CreditsPage() {
         <h2 className="text-lg font-semibold">TabUI</h2>
         <p>
           The tab editor and playback are{" "}
-          <a
-            href="https://www.npmjs.com/package/@atikincode/tabui"
-            className={LINK_CLASS}
-          >
+          <a href="https://nik-idc.github.io/tabui/" className={LINK_CLASS}>
             TabUI
           </a>
           .

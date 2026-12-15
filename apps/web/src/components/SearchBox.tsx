@@ -241,6 +241,7 @@ function SearchForm({ query, isOpen, onClose, inputRef }: SearchFormProps) {
           className={cn(
             "w-full rounded-md border border-border bg-page",
             "py-1.5 pr-3 pl-8 text-sm placeholder:text-muted",
+            "transition-colors hover:border-muted hover:bg-hover",
           )}
         />
 
