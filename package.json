@@ -2,6 +2,7 @@
   "name": "tabber",
   "private": true,
   "description": "Tablature editing application",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "scripts": {
@@ -12,7 +13,8 @@
     "test": "pnpm --recursive test",
     "test:e2e": "pnpm --recursive test:e2e",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e"
   },
   "devDependencies": {
     "prettier": "3.10.1",

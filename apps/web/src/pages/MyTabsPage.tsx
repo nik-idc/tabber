@@ -126,11 +126,18 @@ export function MyTabsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl items-start justify-between gap-8 p-6">
+    // On narrow screens, the user card goes below the tabs.
+    <div
+      className={cn(
+        "mx-auto flex max-w-6xl flex-col gap-8 p-4 sm:p-6",
+        "md:flex-row md:items-start md:justify-between",
+      )}
+    >
       <section className="flex flex-1 flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
+        {/* `flex-wrap` moves what doesn't fit to the next line. */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-bold">My tabs</h1>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-muted">
               Sort by
               <select
@@ -156,50 +163,53 @@ export function MyTabsPage() {
                 ))}
               </select>
             </label>
-            {/*
+            {/* Grouped, so the two buttons wrap together. */}
+            <div className="flex items-center gap-4">
+              {/*
               The file input is hidden; the button opens its file picker.
               Picking a file sends the form right away. `multipart/form-data`
               is the encoding that can carry a file.
             */}
-            <Form method="post" encType="multipart/form-data">
-              <input type="hidden" name="intent" value="import" />
-              <input
-                ref={fileInputRef}
-                type="file"
-                name="file"
-                accept={TAB_FILE_ACCEPT}
-                hidden
-                onChange={(event) => {
-                  void submit(event.currentTarget.form);
-                  // Lets you pick the same file again after an error.
-                  event.currentTarget.value = "";
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  "rounded-md border border-border px-3 py-1.5 font-medium",
-                  "cursor-pointer transition-colors hover:bg-surface",
-                )}
-              >
-                Import
-              </button>
-            </Form>
-            <Form method="post">
-              <input type="hidden" name="intent" value="create" />
-              <button
-                type="submit"
-                className={cn(
-                  // The invisible border makes it as tall as Import.
-                  "rounded-md border border-transparent bg-accent px-3 py-1.5",
-                  "cursor-pointer font-medium text-page",
-                  "transition-opacity hover:opacity-90",
-                )}
-              >
-                New tab
-              </button>
-            </Form>
+              <Form method="post" encType="multipart/form-data">
+                <input type="hidden" name="intent" value="import" />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  name="file"
+                  accept={TAB_FILE_ACCEPT}
+                  hidden
+                  onChange={(event) => {
+                    void submit(event.currentTarget.form);
+                    // Lets you pick the same file again after an error.
+                    event.currentTarget.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={cn(
+                    "rounded-md border border-border px-3 py-1.5 font-medium",
+                    "cursor-pointer transition-colors hover:bg-surface",
+                  )}
+                >
+                  Import
+                </button>
+              </Form>
+              <Form method="post">
+                <input type="hidden" name="intent" value="create" />
+                <button
+                  type="submit"
+                  className={cn(
+                    // The invisible border makes it as tall as Import.
+                    "rounded-md border border-transparent bg-accent px-3 py-1.5",
+                    "cursor-pointer font-medium text-page",
+                    "transition-opacity hover:opacity-90",
+                  )}
+                >
+                  New tab
+                </button>
+              </Form>
+            </div>
           </div>
         </div>
 

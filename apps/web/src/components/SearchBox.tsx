@@ -61,7 +61,7 @@ export function SearchBox() {
         aria-label="Search"
         onClick={open}
         className={cn(
-          "rounded-md p-2 text-muted sm:hidden",
+          "flex rounded-md p-2 text-muted sm:hidden",
           "transition-colors hover:bg-hover hover:text-fg",
         )}
       >
@@ -207,7 +207,7 @@ function SearchForm({ query, isOpen, onClose, inputRef }: SearchFormProps) {
         if (event.key === "Escape") onClose();
       }}
       className={cn(
-        "items-center gap-2 sm:flex sm:w-80 md:w-96",
+        "items-center gap-2 sm:flex sm:w-72 md:w-96",
         // Open on a narrow screen: covers the whole header.
         isOpen ? "absolute inset-0 z-10 flex bg-surface px-4" : "hidden",
         "sm:static sm:bg-transparent sm:px-0",

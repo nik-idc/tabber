@@ -53,8 +53,8 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
     <article
       ref={ref}
       className={cn(
-        "relative w-56 rounded-md border border-border bg-surface",
-        "transition-colors hover:border-accent hover:bg-hover",
+        "relative w-full rounded-md border border-border bg-surface",
+        "transition-colors hover:border-accent hover:bg-hover sm:w-56",
         isDragging && "z-10 shadow-lg",
       )}
     >

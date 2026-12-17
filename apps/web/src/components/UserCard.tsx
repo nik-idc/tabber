@@ -5,11 +5,12 @@ export function UserCard({ tabCount }: { tabCount: number }) {
   return (
     <aside
       className={cn(
-        "flex w-64 shrink-0 flex-col gap-4 p-4",
+        "flex items-center gap-4 p-4",
+        "md:w-64 md:shrink-0 md:flex-col md:items-stretch",
         "rounded-md border border-border bg-surface",
       )}
     >
-      <Avatar className="w-full" />
+      <Avatar className="w-20 shrink-0 md:w-full" />
 
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Local user</h2>

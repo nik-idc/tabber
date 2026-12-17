@@ -25,7 +25,7 @@ export function RootLayout() {
           Three columns: the outer two share the leftover space equally, so
           the search box in the middle stays centered whatever is beside it.
         */}
-        <div className="mx-auto grid h-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:gap-6 sm:px-6">
+        <div className="mx-auto grid h-full max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 sm:gap-6 sm:px-6">
           <div className="flex items-center gap-4 sm:gap-6">
             <Link
               to="/"

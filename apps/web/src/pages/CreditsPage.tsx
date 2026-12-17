@@ -34,6 +34,17 @@ export function CreditsPage() {
       <h1 className="text-2xl font-bold">Credits</h1>
 
       <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">Tabber</h2>
+        <p>
+          Tabber is open source, under the AGPL license.{" "}
+          <a href="https://github.com/nik-idc/tabber" className={LINK_CLASS}>
+            See the code on GitHub
+          </a>
+          .
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">TabUI</h2>
         <p>
           The tab editor and playback are{" "}
@@ -60,7 +71,11 @@ export function CreditsPage() {
             </a>
           </li>
           <li>
-            <a href="/samples/fluidr3/SOURCE-README" className={LINK_CLASS}>
+            <a
+              // A plain file, not a page, so the router doesn't add the base.
+              href={`${import.meta.env.BASE_URL}samples/fluidr3/SOURCE-README`}
+              className={LINK_CLASS}
+            >
               The author&apos;s README
             </a>
           </li>
