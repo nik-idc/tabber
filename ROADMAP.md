@@ -5,7 +5,7 @@ This file describes the plans for Tabber and the steps to get there.
 The work is split into phases, done in order. Each phase ends with something
 usable. Later phases are less detailed and may change.
 
-## Phase 0: Local app (current)
+## Phase 0: Local app (done)
 
 A working tab editor on the internet. No accounts and no server: tabs are saved
 in the browser.
@@ -16,9 +16,9 @@ in the browser.
 3. **Settings page.** Light and dark mode, with theme presets. _Done._
 4. **Search.** Find tabs by title or artist, with suggestions. _Done._
 5. **Deploy.** Public code, checks on every push, and the app on GitHub Pages.
-   _In progress._
+   _Done._
 
-## Phase 1: Accounts
+## Phase 1: Accounts (current)
 
 Sign up, and tabs are stored on the server and available on any device.
 
