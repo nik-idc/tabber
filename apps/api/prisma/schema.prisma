@@ -1,0 +1,70 @@
+// The database schema. After changing it, run `pnpm --filter api db:migrate`
+// to create a migration (a SQL file in prisma/migrations) and apply it.
+// Docs: https://www.prisma.io/docs/orm/prisma-schema
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  // Match the API's Node module setup: ES modules, imports ending in `.js`.
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  // Saved in lowercase by the API, so "Nik" and "nik" can't both exist.
+  username     String    @unique
+  // Saved in lowercase by the API. Never shown publicly.
+  email        String    @unique
+  // argon2id hash. The password itself is never stored.
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sessions     Session[]
+  tabs         Tab[]
+
+  @@map("users")
+}
+
+/// A logged-in browser. The cookie holds a random token; only its hash is
+/// stored here, so a leaked database can't be used to log in.
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Tab {
+  id         String     @id @default(uuid()) @db.Uuid
+  ownerId    String     @map("owner_id") @db.Uuid
+  title      String
+  artist     String     @default("")
+  visibility Visibility @default(PRIVATE)
+  // Order on the My tabs page.
+  position   Float
+  // The whole TabUI score.
+  score      Json
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Set by the API when the tab is edited, not when it's only moved.
+  updatedAt  DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("tabs")
+}
+
+enum Visibility {
+  PRIVATE  @map("private")
+  UNLISTED @map("unlisted")
+  PUBLIC   @map("public")
+
+  @@map("visibility")
+}

@@ -1,2 +1,3 @@
 notes/
 pnpm-lock.yaml
+apps/api/src/generated/

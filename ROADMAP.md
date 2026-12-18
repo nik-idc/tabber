@@ -32,7 +32,11 @@ Sign up, and tabs are stored on the server and available on any device.
    too.
 5. **Import of local tabs** into the account after sign-up.
 6. **Profiles.** A public page for each user at `/u/:username`.
-7. **Deploy** the API and database to AWS, set up as code. The web app moves
+7. **Legal pages and account controls.** A privacy page, terms of use with a
+   minimum age of 16, and a way to report tabs and request copyright
+   takedowns. Users can delete their account and download all its data. No
+   cookie banner: the only cookies are strictly necessary ones.
+8. **Deploy** the API and database to AWS, set up as code. The web app moves
    there too, so both share one domain.
 
 ## Phase 2: Discovery
@@ -69,13 +73,13 @@ Discussion, and the tools to moderate it.
 
 Everything needed before Tabber is announced.
 
-1. **Legal pages.** Privacy policy, terms, and a copyright takedown process.
-2. **Account controls.** Delete the account and download all its data.
-3. **Analytics.** Anonymous and without cookies.
-4. **Operations.** Monitoring, error tracking, and database backups.
-5. **Performance.** Automated checks on every push, and
+1. **Legal review.** Check the legal pages against everything added since
+   Phase 1.
+2. **Analytics.** Anonymous and without cookies.
+3. **Operations.** Monitoring, error tracking, and database backups.
+4. **Performance.** Automated checks on every push, and
    [Core Web Vitals](https://web.dev/articles/vitals) measured for real
-   visitors.
+   visitors, anonymously and without cookies.
 
 ## Phase 6: Cleanup
 
