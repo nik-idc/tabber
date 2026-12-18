@@ -1,0 +1,18 @@
+// Builds the app (only src/) into dist/.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": true,
+    // Remember the last build in dist/, so a new build only rewrites files that
+    // changed. Without it, `tsc --watch` rewrites everything on start, and
+    // `node --watch` restarts the server for nothing.
+    "incremental": true,
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

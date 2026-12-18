@@ -17,6 +17,27 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A database for the API's tests and the end-to-end tests. They create
+    # their own databases (tabber_test, tabber_e2e) next to this one. The
+    # image is pinned like the actions below.
+    services:
+      postgres:
+        image: postgres:18.7@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+        env:
+          POSTGRES_USER: tabber
+          POSTGRES_PASSWORD: tabber
+          POSTGRES_DB: tabber
+        ports:
+          - 5432:5432
+        # Wait until the database accepts connections.
+        options: >-
+          --health-cmd "pg_isready -U tabber"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      # Only reachable inside this job, so a plain password is fine.
+      DATABASE_URL: postgresql://tabber:tabber@localhost:5432/tabber
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +78,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # GitHub Pages serves the app from a folder named after the repo.
+      # Pages has no API behind it, so accounts are hidden there.
       - run: pnpm --filter web build --base=/tabber/
+        env:
+          VITE_ACCOUNTS: "off"
       # Pages shows 404.html for addresses without a file, such as
       # /tabber/me. As a copy of the app, it opens the right page.
       - run: cp apps/web/dist/index.html apps/web/dist/404.html
