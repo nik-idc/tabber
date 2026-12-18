@@ -9,6 +9,11 @@
     "rootDir": "src",
     "outDir": "dist",
     "sourceMap": true,
+    // Remember the last build in dist/, so a new build only rewrites files that
+    // changed. Without it, `tsc --watch` rewrites everything on start, and
+    // `node --watch` restarts the server for nothing.
+    "incremental": true,
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
 
     // Nest is built on decorators (`@Module`, `@Get`). The second option also
     // saves constructor parameter types, so Nest knows what to inject.

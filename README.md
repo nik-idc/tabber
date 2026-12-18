@@ -18,14 +18,28 @@ I expect this project to evolve fast. See [roadmap](ROADMAP.md) for details.
 
 ## Run locally
 
-You need [Node.js](https://nodejs.org) 26 and [pnpm](https://pnpm.io) 12.
+You need [Node.js](https://nodejs.org) 26, [pnpm](https://pnpm.io) 12, and
+[PostgreSQL](https://www.postgresql.org) 18.
 
-Clone the repo and run:
+Create a database user and a database, both named `tabber`. The first command
+asks for a password:
+
+```sh
+sudo -u postgres createuser --pwprompt --createdb tabber
+sudo -u postgres createdb --owner=tabber tabber
+```
+
+Then clone the repo and run:
 
 ```sh
 pnpm install
+cp apps/api/.env.example apps/api/.env  # then put the password in apps/api/.env
+pnpm --filter api db:migrate
 pnpm dev
 ```
+
+`pnpm dev` starts the web app at http://localhost:5173 and the API at
+http://localhost:3000. The web app sends requests for `/api` to the API.
 
 ## Checks
 
