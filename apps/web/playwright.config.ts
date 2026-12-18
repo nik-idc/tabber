@@ -6,10 +6,22 @@ export default defineConfig({
     baseURL: "http://localhost:4174",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  // Builds the app and serves it, so tests run against the production build.
-  webServer: {
-    command: "pnpm build && pnpm preview --port 4174 --strictPort",
-    url: "http://localhost:4174",
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      // The API on an empty test database. See apps/api/scripts/e2e-server.ts.
+      command: "pnpm --filter api e2e:server",
+      url: "http://localhost:3174/api/health",
+      env: { PORT: "3174" },
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      // Builds the app and serves it, so tests run against the production
+      // build. /api goes to the API above.
+      command: "pnpm build && pnpm preview --port 4174 --strictPort",
+      url: "http://localhost:4174",
+      env: { API_URL: "http://localhost:3174" },
+      reuseExistingServer: false,
+    },
+  ],
 });

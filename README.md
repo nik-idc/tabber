@@ -41,6 +41,9 @@ pnpm dev
 `pnpm dev` starts the web app at http://localhost:5173 and the API at
 http://localhost:3000. The web app sends requests for `/api` to the API.
 
+Building with `VITE_ACCOUNTS=off` hides sign-up and login, for hosting
+without the API (as on GitHub Pages).
+
 ## Checks
 
 ```sh
@@ -48,7 +51,8 @@ pnpm verify
 ```
 
 This checks formatting, linting, and types, then runs the unit and end-to-end
-tests. Each check also has its own script in [package.json](package.json).
+tests. The tests need the database from "Run locally": they create their own
+databases next to it, `tabber_test` and `tabber_e2e`. Each check also has its own script in [package.json](package.json).
 
 The end-to-end tests need a browser, which you install once with
 `pnpm --filter web exec playwright install chromium`.

@@ -26,17 +26,19 @@ Sign up, and tabs are stored on the server and available on any device.
    repository as the web app.
 2. **Auth.** Sign up, log in, and log out, with session cookies. Possibly
    sign-in with Google or GitHub.
-3. **Tabs on the server.** Create, read, update, and delete. A tab is private,
+3. **Email.** Verify email addresses, and reset a forgotten password by email.
+   Sign-up stops revealing whether an email already has an account.
+4. **Tabs on the server.** Create, read, update, and delete. A tab is private,
    unlisted, or public. Other people's tabs open in view-only mode.
-4. **Trash.** Deleted tabs can be restored for 30 days. Works for local tabs
+5. **Trash.** Deleted tabs can be restored for 30 days. Works for local tabs
    too.
-5. **Import of local tabs** into the account after sign-up.
-6. **Profiles.** A public page for each user at `/u/:username`.
-7. **Legal pages and account controls.** A privacy page, terms of use with a
+6. **Import of local tabs** into the account after sign-up.
+7. **Profiles.** A public page for each user at `/u/:username`.
+8. **Legal pages and account controls.** A privacy page, terms of use with a
    minimum age of 16, and a way to report tabs and request copyright
    takedowns. Users can delete their account and download all its data. No
    cookie banner: the only cookies are strictly necessary ones.
-8. **Deploy** the API and database to AWS, set up as code. The web app moves
+9. **Deploy** the API and database to AWS, set up as code. The web app moves
    there too, so both share one domain.
 
 ## Phase 2: Discovery

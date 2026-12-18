@@ -1,6 +1,22 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, redirect, useLoaderData } from "react-router";
+import { AccountMenu } from "../components/AccountMenu";
 import { SearchBox } from "../components/SearchBox";
+import { ACCOUNTS_ENABLED } from "../config";
+import { getCurrentUser, logOut } from "../data/account";
 import { cn } from "../utils/cn";
+
+/**
+ * Runs before every page's first render, and again after each form action,
+ * so the header always knows who's logged in.
+ */
+export async function rootLoader() {
+  return { user: await getCurrentUser() };
+}
+
+export async function logoutAction() {
+  await logOut();
+  return redirect("/me");
+}
 
 /**
  * A NavLink knows when its page is open. It then marks itself with
@@ -14,8 +30,12 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 export function RootLayout() {
+  const { user } = useLoaderData<typeof rootLoader>();
+
   return (
-    <div className="min-h-screen">
+    // A column as tall as the screen: the footer sits at the bottom even on
+    // short pages.
+    <div className="flex min-h-screen flex-col">
       {/*
         `z-30` keeps the search suggestions, which hang below the header, on
         top of the page, including the tab editor.
@@ -40,20 +60,42 @@ export function RootLayout() {
             </nav>
           </div>
           <SearchBox />
-          <nav aria-label="More" className="flex justify-end gap-4 sm:gap-6">
+          <nav
+            aria-label="More"
+            className="flex items-center justify-end gap-4 sm:gap-6"
+          >
             <NavLink to="/settings" className={navLinkClass}>
               Settings
             </NavLink>
-            <NavLink to="/credits" className={navLinkClass}>
-              Credits
-            </NavLink>
+            {ACCOUNTS_ENABLED &&
+              (user ? (
+                <AccountMenu username={user.username} />
+              ) : (
+                <NavLink to="/login" className={navLinkClass}>
+                  Log in
+                </NavLink>
+              ))}
           </nav>
         </div>
       </header>
       {/* Each page sets its own width and padding. */}
-      <main>
+      <main className="flex-1">
         <Outlet />
       </main>
+      {/*
+        On the tab page, which fills the screen, the footer is below the fold:
+        scroll down to see it.
+      */}
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl gap-6 px-4 py-4 sm:px-6">
+          <Link
+            to="/credits"
+            className="text-sm text-muted transition-colors hover:text-fg"
+          >
+            Credits
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }
