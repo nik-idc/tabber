@@ -28,6 +28,19 @@ export function AuthForm({
       <h1 className="text-2xl font-bold">{title}</h1>
       <Form
         method="post"
+        // Turns off the browser's own error popups; the fields show their
+        // errors themselves (see TextField).
+        noValidate
+        onSubmit={(event) => {
+          // Asks every field whether it's valid. Each invalid one gets an
+          // "invalid" event and shows its error. Then the first one gets the
+          // focus, and nothing is sent.
+          const form = event.currentTarget;
+          if (!form.checkValidity()) {
+            event.preventDefault();
+            form.querySelector<HTMLElement>(":invalid")?.focus();
+          }
+        }}
         className={cn(
           "flex flex-col gap-4 p-4",
           "rounded-md border border-border bg-surface",

@@ -41,6 +41,10 @@ pnpm dev
 `pnpm dev` starts the web app at http://localhost:5173 and the API at
 http://localhost:3000. The web app sends requests for `/api` to the API.
 
+Locally, the API doesn't send emails. It saves each one as a text file in
+`apps/api/.mail` and prints it in the terminal, so you can open the links to
+confirm a sign-up or reset a password.
+
 Building with `VITE_ACCOUNTS=off` hides sign-up and login, for hosting
 without the API (as on GitHub Pages).
 

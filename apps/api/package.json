@@ -23,6 +23,7 @@
     "@nestjs/throttler": "6.8.0",
     "@prisma/adapter-pg": "7.9.1",
     "@prisma/client": "7.9.1",
+    "@tabber/shared": "workspace:*",
     "cookie-parser": "1.4.7",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",

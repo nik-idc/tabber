@@ -8,6 +8,9 @@ apps/api/src/generated/
 .env
 .env.*
 !.env.example
+# Emails the API saved instead of sending them (see apps/api/src/mail).
+apps/api/.mail/
+apps/api/.mail-e2e/
 *.log
 .DS_Store
 

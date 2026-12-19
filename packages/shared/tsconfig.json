@@ -1,0 +1,23 @@
+// Code used by both apps. There is no build step: Vite compiles it for the
+// web app, and Node runs the .ts files directly for the API, which works
+// only because Node just strips the types. So:
+// - No TypeScript-only features that need compiling, like `enum`
+//   (`erasableSyntaxOnly` checks this).
+// - No imports between files in src/ for now: Node needs the `.ts` ending,
+//   and the API's build refuses it. Each file is its own entry in
+//   package.json's `exports`.
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "nodenext",
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "*.config.js"]
+}

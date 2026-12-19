@@ -7,19 +7,20 @@ import {
   test,
 } from "vitest";
 import {
+  createAccount,
   fieldErrors,
+  lastMailTo,
+  logIn,
+  NIK,
   postJson,
   sessionCookie,
   sessionSetCookie,
   startTestApp,
+  tokenFromLastMail,
   type TestApp,
 } from "./helpers.js";
 
-const NIK = {
-  username: "nik",
-  email: "nik@example.com",
-  password: "a long password",
-};
+const DAY = 24 * 60 * 60 * 1000;
 
 let api: TestApp;
 beforeAll(async () => {
@@ -29,36 +30,35 @@ afterAll(async () => {
   await api.app.close();
 });
 beforeEach(async () => {
-  await api.clearDatabase();
+  await api.reset();
 });
 
 function signup(body: object = NIK) {
   return api.fetch("/auth/signup", postJson(body));
 }
-function login(login: string, password: string) {
-  return api.fetch("/auth/login", postJson({ login, password }));
-}
 function me(cookie?: string) {
   return api.fetch("/auth/me", { headers: cookie ? { Cookie: cookie } : {} });
 }
+/** Creates the account and logs in. Returns the session cookie. */
+async function loggedIn() {
+  await createAccount(api);
+  return sessionCookie(await logIn(api));
+}
 
 describe("sign up", () => {
-  test("creates the user and logs them in", async () => {
+  test("creates an unconfirmed account and emails a link", async () => {
     const response = await signup();
-    expect(response.status).toBe(201);
-    const user = await response.json();
-    expect(user).toEqual({
-      id: expect.any(String),
-      username: "nik",
-      email: "nik@example.com",
-      createdAt: expect.any(String),
-    });
+    expect(response.status).toBe(202);
+    // Not logged in until the email is confirmed.
+    expect(sessionSetCookie(response)).toBeUndefined();
 
-    const setCookie = sessionSetCookie(response);
-    expect(setCookie).toMatch(/HttpOnly/);
-    expect(setCookie).toMatch(/Secure/);
-    expect(setCookie).toMatch(/SameSite=Lax/);
-    expect(await (await me(sessionCookie(response))).json()).toEqual(user);
+    const user = await api.prisma.user.findUniqueOrThrow({
+      where: { username: "nik" },
+    });
+    expect(user.emailVerifiedAt).toBeNull();
+    const mail = lastMailTo(api, NIK.email);
+    expect(mail?.subject).toBe("Confirm your email for Tabber");
+    expect(mail?.text).toContain("http://localhost:5173/verify-email?token=");
   });
 
   test("saves a hash, not the password", async () => {
@@ -70,15 +70,12 @@ describe("sign up", () => {
   });
 
   test("saves the username and email in lowercase", async () => {
-    const response = await signup({
-      ...NIK,
-      username: " Nik ",
-      email: "NIK@Example.com",
-    });
-    expect(await response.json()).toMatchObject({
-      username: "nik",
-      email: "nik@example.com",
-    });
+    await signup({ ...NIK, username: " Nik ", email: "NIK@Example.com" });
+    expect(
+      await api.prisma.user.findFirst({
+        select: { username: true, email: true },
+      }),
+    ).toEqual({ username: "nik", email: "nik@example.com" });
   });
 
   test("names each field that needs fixing", async () => {
@@ -103,23 +100,56 @@ describe("sign up", () => {
     );
   });
 
-  test("refuses a taken username or email, ignoring case", async () => {
+  test("refuses a taken username, ignoring case", async () => {
     await signup();
-    const sameName = await signup({
+    const response = await signup({
       ...NIK,
       username: "NIK",
       email: "other@example.com",
     });
-    expect(sameName.status).toBe(409);
-    expect(await fieldErrors(sameName)).toHaveProperty("username");
+    expect(response.status).toBe(409);
+    expect(await fieldErrors(response)).toEqual({
+      username: "This username is taken.",
+    });
+  });
 
-    const sameEmail = await signup({
+  test("doesn't reveal that an email has an account", async () => {
+    await signup();
+    const response = await signup({
       ...NIK,
       username: "other",
       email: "Nik@Example.com",
     });
-    expect(sameEmail.status).toBe(409);
-    expect(await fieldErrors(sameEmail)).toHaveProperty("email");
+    // The same answer as a new sign-up...
+    expect(response.status).toBe(202);
+    expect(await response.text()).toBe("");
+    // ...but no second account, and the owner hears about the attempt.
+    expect(await api.prisma.user.count()).toBe(1);
+    expect(lastMailTo(api, NIK.email)?.subject).toBe(
+      "Sign-up attempt on Tabber",
+    );
+  });
+
+  test("unconfirmed accounts free their name and email after 7 days", async () => {
+    await signup();
+    const again = { ...NIK, email: "other@example.com" };
+    expect((await signup(again)).status).toBe(409);
+
+    await api.prisma.user.updateMany({
+      data: { createdAt: new Date(Date.now() - 8 * DAY) },
+    });
+    expect((await signup(again)).status).toBe(202);
+    const users = await api.prisma.user.findMany();
+    expect(users.map((user) => user.email)).toEqual(["other@example.com"]);
+  });
+
+  test("confirmed accounts keep their name forever", async () => {
+    await createAccount(api);
+    await api.prisma.user.updateMany({
+      data: { createdAt: new Date(Date.now() - 365 * DAY) },
+    });
+    const response = await signup({ ...NIK, email: "other@example.com" });
+    expect(response.status).toBe(409);
   });
 
   test("only reads JSON bodies", async () => {
@@ -134,26 +164,55 @@ describe("sign up", () => {
 });
 
 describe("log in", () => {
-  beforeEach(async () => {
-    await signup();
-  });
-
   test("works with the username or the email, in any case", async () => {
+    await createAccount(api);
     for (const name of ["nik", "NIK", "nik@example.com", "Nik@Example.com"]) {
-      const response = await login(name, NIK.password);
+      const response = await logIn(api, name);
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ username: "nik" });
-      expect(sessionSetCookie(response)).toBeDefined();
+      expect(await response.json()).toEqual({
+        id: expect.any(String),
+        username: "nik",
+        email: "nik@example.com",
+        createdAt: expect.any(String),
+      });
+      const setCookie = sessionSetCookie(response);
+      expect(setCookie).toMatch(/HttpOnly/);
+      expect(setCookie).toMatch(/Secure/);
+      expect(setCookie).toMatch(/SameSite=Lax/);
     }
   });
 
   test("gives the same answer for a wrong password and an unknown user", async () => {
-    const wrongPassword = await login("nik", "wrong password");
-    const unknownUser = await login("nobody", NIK.password);
+    await createAccount(api);
+    const wrongPassword = await logIn(api, "nik", "wrong password");
+    const unknownUser = await logIn(api, "nobody");
     expect(wrongPassword.status).toBe(401);
     expect(unknownUser.status).toBe(401);
     expect(await wrongPassword.json()).toEqual(await unknownUser.json());
     expect(sessionSetCookie(wrongPassword)).toBeUndefined();
+  });
+
+  test("an unconfirmed account gets a new link instead", async () => {
+    await signup();
+    const firstLink = tokenFromLastMail(api, NIK.email, "/verify-email");
+
+    // A wrong password gets the usual answer and no email, so this doesn't
+    // reveal that the account exists.
+    expect((await logIn(api, "nik", "wrong password")).status).toBe(401);
+    expect(api.mail).toHaveLength(1);
+
+    const response = await logIn(api);
+    expect(response.status).toBe(403);
+    expect(sessionSetCookie(response)).toBeUndefined();
+    const newLink = tokenFromLastMail(api, NIK.email, "/verify-email");
+    expect(newLink).not.toBe(firstLink);
+
+    // Only the newest link works.
+    const verify = (token: string) =>
+      api.fetch("/auth/verify-email", postJson({ token }));
+    expect((await verify(firstLink)).status).toBe(400);
+    expect((await verify(newLink)).status).toBe(204);
+    expect((await logIn(api)).status).toBe(200);
   });
 });
 
@@ -163,8 +222,13 @@ describe("sessions", () => {
     expect((await me("session=made-up")).status).toBe(401);
   });
 
+  test("/me returns the logged-in user", async () => {
+    const cookie = await loggedIn();
+    expect(await (await me(cookie)).json()).toMatchObject({ username: "nik" });
+  });
+
   test("log out ends the session", async () => {
-    const cookie = sessionCookie(await signup());
+    const cookie = await loggedIn();
     const response = await api.fetch("/auth/logout", {
       method: "POST",
       headers: { Cookie: cookie },
@@ -178,7 +242,7 @@ describe("sessions", () => {
   });
 
   test("the database stores a hash of the token, not the token", async () => {
-    const cookie = sessionCookie(await signup());
+    const cookie = await loggedIn();
     const token = cookie.slice("session=".length);
     const [session] = await api.prisma.session.findMany();
     expect(session.tokenHash).toMatch(/^[0-9a-f]{64}$/);
@@ -186,7 +250,7 @@ describe("sessions", () => {
   });
 
   test("an expired session is refused and deleted", async () => {
-    const cookie = sessionCookie(await signup());
+    const cookie = await loggedIn();
     await api.prisma.session.updateMany({
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
@@ -195,8 +259,7 @@ describe("sessions", () => {
   });
 
   test("a session with less than 15 days left is renewed", async () => {
-    const cookie = sessionCookie(await signup());
-    const DAY = 24 * 60 * 60 * 1000;
+    const cookie = await loggedIn();
 
     // 20 days left: nothing changes.
     await api.prisma.session.updateMany({
@@ -215,10 +278,13 @@ describe("sessions", () => {
     expect(session.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
   });
 
-  test("deleting a user deletes their sessions", async () => {
-    await signup();
+  test("deleting a user deletes their sessions and email links", async () => {
+    await loggedIn();
+    await api.fetch("/auth/forgot-password", postJson({ email: NIK.email }));
+    await expect.poll(() => api.prisma.emailToken.count()).toBe(1);
     await api.prisma.user.deleteMany();
     expect(await api.prisma.session.count()).toBe(0);
+    expect(await api.prisma.emailToken.count()).toBe(0);
   });
 });
 

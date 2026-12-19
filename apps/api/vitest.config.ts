@@ -11,6 +11,8 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl("tabber_test"),
       // High enough that only the rate limit test hits it.
       AUTH_RATE_LIMIT: "1000",
+      // Emails stay in a list that tests read (see test/helpers.ts).
+      MAIL_TRANSPORT: "memory",
     },
     // Test files share one database, so they run one at a time.
     fileParallelism: false,
