@@ -41,9 +41,13 @@ function fakeServer() {
   return sent;
 }
 
-/** Lets the fake server receive what's been sent so far. */
-function settle() {
-  return new Promise((resolve) => setTimeout(resolve, 10));
+/**
+ * Waits until the fake server has received `count` saves. Zipping and
+ * unzipping take a moment, longer on slow machines, so a fixed wait isn't
+ * enough.
+ */
+function received(sent: SentSave[], count: number) {
+  return vi.waitFor(() => expect(sent).toHaveLength(count));
 }
 
 afterEach(() => {
@@ -57,12 +61,12 @@ test("sends one save at a time, skipping scores replaced while waiting", async (
   const first = save(score("a"));
   const second = save(score("b"));
   const third = save(score("c"));
-  await settle();
+  await received(sent, 1);
   // Only the first one is on its way.
   expect(sent.map((s) => s.name)).toEqual(["a"]);
 
   sent[0].answer(200, { revision: 6 });
-  await settle();
+  await received(sent, 2);
   // "b" was replaced by "c" before it could be sent. "c" continues from the
   // revision the first save made.
   expect(sent.map((s) => [s.name, s.revision])).toEqual([
@@ -80,7 +84,7 @@ test("after a conflict, every later save fails without asking again", async () =
   const save = createScoreSaver("tab-1", 0);
 
   const first = save(score("a"));
-  await settle();
+  await received(sent, 1);
   sent[0].answer(409, { message: "Changed somewhere else." });
   await expect(first).rejects.toMatchObject({ status: 409 });
 
