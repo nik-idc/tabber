@@ -9,6 +9,8 @@ import { Confirm } from "./Confirm";
 import { Icon } from "./Icon";
 import { InlineInput } from "./InlineInput";
 
+const VISIBILITY_LABELS = { unlisted: "Unlisted", public: "Public" };
+
 type TabCardProps = {
   tab: TabSummary;
   /** The card's place in the list. dnd-kit needs it to sort. */
@@ -37,7 +39,7 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
 
   function update(field: "title" | "artist", value: string) {
     void fetcher.submit(
-      { intent: "update", id: tab.id, [field]: value },
+      { intent: "update", id: tab.id, storage: tab.storage, [field]: value },
       { method: "post" },
     );
   }
@@ -111,6 +113,10 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
         />
         <p className="text-xs text-muted">
           Edited {new Date(tab.updatedAt).toLocaleDateString()}
+          {/* Account tabs can be shared; say when one is. */}
+          {tab.storage === "cloud" && tab.visibility !== "private" && (
+            <> · {VISIBILITY_LABELS[tab.visibility]}</>
+          )}
         </p>
 
         <div className="mt-2 flex justify-end">
@@ -134,7 +140,7 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
           danger
           onYes={() =>
             void fetcher.submit(
-              { intent: "delete", id: tab.id },
+              { intent: "delete", id: tab.id, storage: tab.storage },
               { method: "post" },
             )
           }

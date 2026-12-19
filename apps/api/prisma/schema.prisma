@@ -74,8 +74,11 @@ model Tab {
   visibility Visibility @default(PRIVATE)
   // Order on the My tabs page.
   position   Float
-  // The whole TabUI score.
+  // The whole TabUI score, checked by the API with TabUI before it's saved.
   score      Json
+  // Goes up by one each time the score changes. A save names the revision it
+  // started from, so a save from a device with an old copy is refused.
+  revision   Int        @default(0)
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   // Set by the API when the tab is edited, not when it's only moved.
   updatedAt  DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)

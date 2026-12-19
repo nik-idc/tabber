@@ -32,7 +32,10 @@ Sign up, and tabs are stored on the server and available on any device.
    unlisted, or public. Other people's tabs open in view-only mode.
 5. **Trash.** Deleted tabs can be restored for 30 days. Works for local tabs
    too.
-6. **Import of local tabs** into the account after sign-up.
+6. **Move local tabs to the account.** Tabs made while logged out stay in the
+   browser, listed apart from the account's tabs. After logging in, a
+   one-time prompt offers to move them into the account, and each local tab
+   gets a "Move to account" button.
 7. **Profiles.** A public page for each user at `/u/:username`. Sign-up
    checks whether a username is free while you type it.
 8. **Legal pages and account controls.** A privacy page, terms of use with a

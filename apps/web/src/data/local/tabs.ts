@@ -2,7 +2,8 @@
 // `data/tabs.ts`, never directly.
 
 import type { SerializedScoreV1 } from "@atikincode/tabui";
-import { normalizeText, getQueryWords } from "../../utils/searchText";
+import { DEFAULT_TAB_TITLE } from "@tabber/shared/tabs";
+import { compareBy } from "../tabLists";
 import type { TabChanges, TabSort, TabSummary } from "../types";
 import {
   SCORES_STORE,
@@ -12,19 +13,15 @@ import {
   transactionDone,
 } from "./db";
 
-export const DEFAULT_TAB_TITLE = "Untitled tab";
+/**
+ * A tab as stored in IndexedDB. Everything here is local, so the stored
+ * records don't say so; `withStorage` adds it when they're read.
+ */
+type LocalTab = Omit<Extract<TabSummary, { storage: "local" }>, "storage">;
 
-/** How each sort orders two tabs. Negative means `a` comes first. */
-const compareBy: Record<TabSort, (a: TabSummary, b: TabSummary) => number> = {
-  custom: (a, b) => a.position - b.position,
-  edited: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-  title: (a, b) => a.title.localeCompare(b.title),
-  // Tabs without an artist go last. Same artist: by title.
-  artist: (a, b) =>
-    Number(a.artist === "") - Number(b.artist === "") ||
-    a.artist.localeCompare(b.artist) ||
-    a.title.localeCompare(b.title),
-};
+function withStorage(tab: LocalTab): TabSummary {
+  return { ...tab, storage: "local" };
+}
 
 /** Returns a tab's score, or undefined if the tab doesn't exist. */
 export async function getScore(
@@ -41,57 +38,8 @@ export async function listTabs(
 ): Promise<TabSummary[]> {
   const db = await openDb();
   const store = db.transaction(TABS_STORE).objectStore(TABS_STORE);
-  const tabs = await requestToPromise<TabSummary[]>(store.getAll());
-  return tabs.sort(compareBy[sort]);
-}
-
-/**
- * Returns the tabs whose title or artist contains every word of `query`.
- * Case and accents don't matter: "beyonce halo" finds "Halo" by "Beyoncé".
- * An empty query finds nothing.
- *
- * Best matches come first (see `searchRank`), then by title.
- *
- * Reads every tab, which is fine for one person's tabs. The server version
- * (Phase 2) searches in the database instead.
- */
-export async function searchTabs(query: string): Promise<TabSummary[]> {
-  const words = getQueryWords(query);
-  if (words.length === 0) {
-    return [];
-  }
-  const tabs = await listTabs("title");
-  const ranked = tabs
-    .map((tab) => ({ tab, rank: searchRank(tab, words) }))
-    .filter((result) => result.rank !== undefined);
-  // `sort` is stable, so tabs with the same rank stay sorted by title.
-  ranked.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
-  return ranked.map((result) => result.tab);
-}
-
-/**
- * How well a tab matches the query's words. Lower is better; undefined
- * means no match.
- * - 0: the title starts with the query ("enter s" for "Enter Sandman").
- * - 1: every word starts a word of the title or artist ("sand" for
- *   "Enter Sandman").
- * - 2: every word is somewhere in the title or artist ("andma").
- */
-function searchRank(tab: TabSummary, words: string[]) {
-  const text = normalizeText(`${tab.title} ${tab.artist}`);
-  if (!words.every((word) => text.includes(word))) {
-    return undefined;
-  }
-  if (normalizeText(tab.title).startsWith(words.join(" "))) {
-    return 0;
-  }
-  // Anything but letters and digits separates words, so "dc" starts a word
-  // of "AC/DC".
-  const textWords = text.split(/[^\p{L}\p{N}]+/u);
-  if (words.every((word) => textWords.some((w) => w.startsWith(word)))) {
-    return 1;
-  }
-  return 2;
+  const tabs = await requestToPromise<LocalTab[]>(store.getAll());
+  return tabs.sort(compareBy[sort]).map(withStorage);
 }
 
 /**
@@ -107,18 +55,10 @@ function titleAndArtist(score: SerializedScoreV1) {
 }
 
 /**
- * Creates a tab and returns it. Without a score, the tab starts empty. With
- * one, for example from an imported file, the tab gets that score and its
+ * Creates a tab with this score, and returns it. The tab gets the score's
  * title and artist.
  */
-export async function createTab(
-  score?: SerializedScoreV1,
-): Promise<TabSummary> {
-  if (score === undefined) {
-    // Loaded only when needed, so TabUI isn't part of every page's download.
-    const { Score, serializeScore } = await import("@atikincode/tabui");
-    score = serializeScore(new Score([], DEFAULT_TAB_TITLE, ""));
-  }
+export async function createTab(score: SerializedScoreV1): Promise<TabSummary> {
   const { title, artist } = titleAndArtist(score);
 
   const db = await openDb();
@@ -126,14 +66,14 @@ export async function createTab(
   const tabs = transaction.objectStore(TABS_STORE);
 
   // New tabs go first in the custom order: one below the lowest position.
-  const existing = await requestToPromise<TabSummary[]>(tabs.getAll());
+  const existing = await requestToPromise<LocalTab[]>(tabs.getAll());
   const position =
     existing.length === 0
       ? 0
       : Math.min(...existing.map((other) => other.position)) - 1;
 
   const now = new Date().toISOString();
-  const tab: TabSummary = {
+  const tab: LocalTab = {
     id: crypto.randomUUID(),
     title,
     artist,
@@ -147,7 +87,7 @@ export async function createTab(
     .objectStore(SCORES_STORE)
     .add({ ...score, name: title, artist }, tab.id);
   await transactionDone(transaction);
-  return tab;
+  return withStorage(tab);
 }
 
 /**
@@ -164,7 +104,7 @@ export async function updateTab(
   const scores = transaction.objectStore(SCORES_STORE);
 
   const [tab, score] = await Promise.all([
-    requestToPromise<TabSummary | undefined>(tabs.get(id)),
+    requestToPromise<LocalTab | undefined>(tabs.get(id)),
     requestToPromise<SerializedScoreV1 | undefined>(scores.get(id)),
   ]);
   if (!tab || !score) {
@@ -200,7 +140,7 @@ export async function saveScore(
   const transaction = db.transaction([TABS_STORE, SCORES_STORE], "readwrite");
   const tabs = transaction.objectStore(TABS_STORE);
 
-  const tab = await requestToPromise<TabSummary | undefined>(tabs.get(id));
+  const tab = await requestToPromise<LocalTab | undefined>(tabs.get(id));
   if (!tab) {
     transaction.abort();
     throw new Error(`Tab ${id} doesn't exist.`);
@@ -225,7 +165,7 @@ export async function moveTab(id: string, toIndex: number): Promise<void> {
   const transaction = db.transaction(TABS_STORE, "readwrite");
   const store = transaction.objectStore(TABS_STORE);
 
-  const all = await requestToPromise<TabSummary[]>(store.getAll());
+  const all = await requestToPromise<LocalTab[]>(store.getAll());
   const tab = all.find((t) => t.id === id);
   if (!tab) {
     transaction.abort();
