@@ -13,11 +13,17 @@ import type { Request, Response } from "express";
 import type { AuthUser } from "./auth-user.js";
 import { AuthGuard } from "./auth.guard.js";
 import {
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordSchema,
   signupSchema,
+  verifyEmailSchema,
+  type ForgotPasswordInput,
   type LoginInput,
+  type ResetPasswordInput,
   type SignupInput,
-} from "./auth.schemas.js";
+  type VerifyEmailInput,
+} from "@tabber/shared/auth";
 import { AuthService } from "./auth.service.js";
 import { CurrentUser } from "./current-user.decorator.js";
 import {
@@ -28,7 +34,7 @@ import {
 import { SessionsService } from "./sessions.service.js";
 
 /**
- * Sign-up, login, and logout.
+ * Sign-up, login, logout, and the pages behind the email links.
  *
  * CSRF: the session cookie is `SameSite=Lax`, so browsers don't send it with
  * POSTs that other sites start. On top of that, bodies are only read as JSON,
@@ -41,20 +47,18 @@ export class AuthController {
     private readonly sessions: SessionsService,
   ) {}
 
-  // `passthrough: true` lets the method set cookies on the response and still
-  // return the body the usual way.
+  /** Doesn't log in: that happens after the email is confirmed. */
   @Post("signup")
+  // 202 Accepted: the request is fine, and the rest happens by email.
+  @HttpCode(202)
   // Limits attempts per IP address (settings in app.module.ts).
   @UseGuards(ThrottlerGuard)
-  async signup(
-    @Body({ schema: signupSchema }) body: SignupInput,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<AuthUser> {
-    const user = await this.auth.signup(body);
-    await this.startSession(user.id, response);
-    return user;
+  async signup(@Body({ schema: signupSchema }) body: SignupInput) {
+    await this.auth.signup(body);
   }
 
+  // `passthrough: true` lets the method set cookies on the response and still
+  // return the body the usual way.
   @Post("login")
   @HttpCode(200)
   @UseGuards(ThrottlerGuard)
@@ -77,6 +81,36 @@ export class AuthController {
     const token: unknown = request.cookies[SESSION_COOKIE];
     if (typeof token === "string") await this.sessions.delete(token);
     clearSessionCookie(response);
+  }
+
+  @Post("verify-email")
+  @HttpCode(204)
+  async verifyEmail(
+    @Body({ schema: verifyEmailSchema }) body: VerifyEmailInput,
+  ) {
+    await this.auth.verifyEmail(body.token);
+  }
+
+  /** Always answers the same, whether or not the email has an account. */
+  @Post("forgot-password")
+  @HttpCode(202)
+  @UseGuards(ThrottlerGuard)
+  forgotPassword(
+    @Body({ schema: forgotPasswordSchema }) body: ForgotPasswordInput,
+  ) {
+    this.auth.forgotPassword(body);
+  }
+
+  /** Sets the new password and logs in. */
+  @Post("reset-password")
+  @HttpCode(200)
+  async resetPassword(
+    @Body({ schema: resetPasswordSchema }) body: ResetPasswordInput,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuthUser> {
+    const user = await this.auth.resetPassword(body);
+    await this.startSession(user.id, response);
+    return user;
   }
 
   @Get("me")

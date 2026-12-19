@@ -2,12 +2,14 @@ import { Module } from "@nestjs/common";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "./auth/auth.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { MailModule } from "./mail/mail.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 
 /** The root module. Each feature has its own module, listed here. */
 @Module({
   imports: [
     PrismaModule,
+    MailModule,
     // Rate limits, used by routes marked `@UseGuards(ThrottlerGuard)`.
     // `forRootAsync` reads the settings when the app starts, so tests can
     // change them per app.

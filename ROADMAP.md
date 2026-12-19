@@ -33,7 +33,8 @@ Sign up, and tabs are stored on the server and available on any device.
 5. **Trash.** Deleted tabs can be restored for 30 days. Works for local tabs
    too.
 6. **Import of local tabs** into the account after sign-up.
-7. **Profiles.** A public page for each user at `/u/:username`.
+7. **Profiles.** A public page for each user at `/u/:username`. Sign-up
+   checks whether a username is free while you type it.
 8. **Legal pages and account controls.** A privacy page, terms of use with a
    minimum age of 16, and a way to report tabs and request copyright
    takedowns. Users can delete their account and download all its data. No

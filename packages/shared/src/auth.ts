@@ -1,3 +1,7 @@
+// The rules for account forms. The API checks requests with them, and the web
+// app checks each field as the user types, so both show the same messages.
+// Only each field's first problem is shown, so the order of checks matters.
+
 import { z } from "zod";
 
 /**
@@ -20,6 +24,7 @@ const username = z
   .string()
   .trim()
   .toLowerCase()
+  .min(1, "Enter a username.")
   .min(3, "Use at least 3 characters.")
   .max(30, "Use at most 30 characters.")
   .regex(/^[a-z0-9_-]+$/, "Use only letters, digits, - and _.")
@@ -30,6 +35,7 @@ const email = z
   .string()
   .trim()
   .toLowerCase()
+  .min(1, "Enter your email.")
   .max(254, "Use at most 254 characters.")
   .regex(z.regexes.html5Email, "Enter a valid email address.");
 
@@ -37,6 +43,7 @@ const email = z
 // hashing time in check.
 const password = z
   .string()
+  .min(1, "Enter a password.")
   .min(8, "Use at least 8 characters.")
   .max(128, "Use at most 128 characters.");
 
@@ -57,3 +64,15 @@ export const loginSchema = z.object({
     .max(128, "Use at most 128 characters."),
 });
 export type LoginInput = z.output<typeof loginSchema>;
+
+// The token from an email link. Real ones are 43 characters.
+const token = z.string().min(1, "This link is incomplete.").max(100);
+
+export const verifyEmailSchema = z.object({ token });
+export type VerifyEmailInput = z.output<typeof verifyEmailSchema>;
+
+export const forgotPasswordSchema = z.object({ email });
+export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({ token, password });
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;

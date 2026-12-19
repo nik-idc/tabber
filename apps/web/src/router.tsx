@@ -1,27 +1,70 @@
 import { createBrowserRouter, redirect, type RouteObject } from "react-router";
-import { ACCOUNTS_ENABLED } from "./config";
 import { RootLayout, logoutAction, rootLoader } from "./layouts/RootLayout";
 import { CreditsPage } from "./pages/CreditsPage";
-import { LoginPage, loginAction, loginLoader } from "./pages/LoginPage";
 import { MyTabsPage, myTabsAction, myTabsLoader } from "./pages/MyTabsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SearchPage, searchLoader } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
-import { SignupPage, signupAction, signupLoader } from "./pages/SignupPage";
 
-/** Only added when accounts are on (see config.ts). */
+/**
+ * Only added when accounts are on (see config.ts). Each page's code (and zod,
+ * which the forms check fields with) downloads the first time it opens, so
+ * visitors who never log in don't download it.
+ */
 const accountRoutes: RouteObject[] = [
   {
     path: "login",
-    Component: LoginPage,
-    loader: loginLoader,
-    action: loginAction,
+    lazy: async () => {
+      const page = await import("./pages/LoginPage");
+      return {
+        Component: page.LoginPage,
+        loader: page.loginLoader,
+        action: page.loginAction,
+      };
+    },
   },
   {
     path: "signup",
-    Component: SignupPage,
-    loader: signupLoader,
-    action: signupAction,
+    lazy: async () => {
+      const page = await import("./pages/SignupPage");
+      return {
+        Component: page.SignupPage,
+        loader: page.signupLoader,
+        action: page.signupAction,
+      };
+    },
+  },
+  // The pages behind the links in emails, and the form that sends one.
+  {
+    path: "verify-email",
+    lazy: async () => {
+      const page = await import("./pages/VerifyEmailPage");
+      return {
+        Component: page.VerifyEmailPage,
+        loader: page.verifyEmailLoader,
+        shouldRevalidate: page.verifyEmailShouldRevalidate,
+      };
+    },
+  },
+  {
+    path: "forgot-password",
+    lazy: async () => {
+      const page = await import("./pages/ForgotPasswordPage");
+      return {
+        Component: page.ForgotPasswordPage,
+        action: page.forgotPasswordAction,
+      };
+    },
+  },
+  {
+    path: "reset-password",
+    lazy: async () => {
+      const page = await import("./pages/ResetPasswordPage");
+      return {
+        Component: page.ResetPasswordPage,
+        action: page.resetPasswordAction,
+      };
+    },
   },
   // No page: the header's "Log out" button posts here.
   { path: "logout", action: logoutAction },
@@ -52,7 +95,11 @@ export const router = createBrowserRouter(
         { path: "search", Component: SearchPage, loader: searchLoader },
         { path: "settings", Component: SettingsPage },
         { path: "credits", Component: CreditsPage },
-        ...(ACCOUNTS_ENABLED ? accountRoutes : []),
+        // The same check as ACCOUNTS_ENABLED (config.ts), written out here on
+        // purpose: Vite turns it into `"off" !== "off"` in this file, so the
+        // bundler sees right away that the account pages are never used and
+        // builds no files for them.
+        ...(import.meta.env.VITE_ACCOUNTS !== "off" ? accountRoutes : []),
         { path: "*", Component: NotFoundPage },
       ],
     },

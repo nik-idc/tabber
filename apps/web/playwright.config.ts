@@ -11,7 +11,8 @@ export default defineConfig({
       // The API on an empty test database. See apps/api/scripts/e2e-server.ts.
       command: "pnpm --filter api e2e:server",
       url: "http://localhost:3174/api/health",
-      env: { PORT: "3174" },
+      // Links in emails point to the web app below.
+      env: { PORT: "3174", APP_URL: "http://localhost:4174" },
       reuseExistingServer: false,
       timeout: 120_000,
     },

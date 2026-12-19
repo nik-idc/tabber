@@ -1,4 +1,5 @@
-// Accounts, through the API: sign up, log in, log out, and who's logged in.
+// Accounts, through the API: sign up, log in, log out, who's logged in, and
+// the email links.
 import { ACCOUNTS_ENABLED } from "../config";
 
 export interface User {
@@ -71,12 +72,13 @@ export async function getCurrentUser(): Promise<User | null> {
   return null;
 }
 
+/** Doesn't log in: the API emails a confirmation link first. */
 export async function signUp(input: {
   username: string;
   email: string;
   password: string;
-}): Promise<User> {
-  return (await (await post("/auth/signup", input)).json()) as User;
+}): Promise<void> {
+  await post("/auth/signup", input);
 }
 
 /** `login` is a username or an email. */
@@ -89,4 +91,22 @@ export async function logIn(input: {
 
 export async function logOut(): Promise<void> {
   await post("/auth/logout");
+}
+
+/** Confirms the email of the account the link's token belongs to. */
+export async function verifyEmail(token: string): Promise<void> {
+  await post("/auth/verify-email", { token });
+}
+
+/** Asks for a reset link. Succeeds whether or not the email has an account. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  await post("/auth/forgot-password", { email });
+}
+
+/** Sets a new password from a reset link, and logs in. */
+export async function resetPassword(input: {
+  token: string;
+  password: string;
+}): Promise<User> {
+  return (await (await post("/auth/reset-password", input)).json()) as User;
 }

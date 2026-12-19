@@ -16,9 +16,11 @@
     "@atikincode/tabui": "0.7.0",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/react": "0.5.3",
+    "@tabber/shared": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.2"
+    "react-router": "8.5.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

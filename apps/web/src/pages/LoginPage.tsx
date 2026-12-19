@@ -7,6 +7,7 @@ import {
 import { AuthForm } from "../components/AuthForm";
 import { TextField } from "../components/TextField";
 import { ApiError, getCurrentUser, logIn } from "../data/account";
+import { loginSchema } from "@tabber/shared/auth";
 
 /** Already logged in: nothing to do here. */
 export async function loginLoader() {
@@ -50,6 +51,7 @@ export function LoginPage() {
       <TextField
         label="Username or email"
         name="login"
+        schema={loginSchema.shape.login}
         autoComplete="username"
         required
         maxLength={254}
@@ -58,10 +60,17 @@ export function LoginPage() {
         label="Password"
         name="password"
         type="password"
+        schema={loginSchema.shape.password}
         autoComplete="current-password"
         required
         maxLength={128}
       />
+      <Link
+        to="/forgot-password"
+        className="-mt-2 self-end text-sm text-accent hover:underline"
+      >
+        Forgot password?
+      </Link>
     </AuthForm>
   );
 }

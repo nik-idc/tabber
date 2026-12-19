@@ -1,18 +1,13 @@
-import { createHash, randomBytes } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { AUTH_USER_FIELDS, type AuthUser } from "./auth-user.js";
+import { hashToken, newToken } from "./tokens.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a session lasts. */
 export const SESSION_LIFETIME_MS = 30 * DAY_MS;
 /** A session used with less than this left is extended to the full lifetime. */
 const RENEW_WHEN_LEFT_MS = 15 * DAY_MS;
-
-/** The database keeps only this hash, never the token from the cookie. */
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 export interface ValidSession {
   user: AuthUser;
@@ -28,8 +23,7 @@ export class SessionsService {
 
   /** Starts a session. Returns the token for the cookie. */
   async create(userId: string): Promise<{ token: string; expiresAt: Date }> {
-    // 32 random bytes: far too many combinations to guess.
-    const token = randomBytes(32).toString("base64url");
+    const token = newToken();
     const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
     await this.prisma.session.create({
       data: { tokenHash: hashToken(token), userId, expiresAt },

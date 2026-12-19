@@ -15,16 +15,20 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
+  id              String       @id @default(uuid()) @db.Uuid
   // Saved in lowercase by the API, so "Nik" and "nik" can't both exist.
-  username     String    @unique
+  username        String       @unique
   // Saved in lowercase by the API. Never shown publicly.
-  email        String    @unique
+  email           String       @unique
   // argon2id hash. The password itself is never stored.
-  passwordHash String    @map("password_hash")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  sessions     Session[]
-  tabs         Tab[]
+  passwordHash    String       @map("password_hash")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Set when the user clicks the link in the confirmation email. Until then
+  // they can't log in.
+  emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz(3)
+  sessions        Session[]
+  emailTokens     EmailToken[]
+  tabs            Tab[]
 
   @@map("users")
 }
@@ -40,6 +44,26 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+/// A one-time link sent by email. Like sessions, only the hash is stored.
+model EmailToken {
+  tokenHash String            @id @map("token_hash")
+  userId    String            @map("user_id") @db.Uuid
+  purpose   EmailTokenPurpose
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime          @map("expires_at") @db.Timestamptz(3)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_tokens")
+}
+
+enum EmailTokenPurpose {
+  VERIFY_EMAIL   @map("verify_email")
+  RESET_PASSWORD @map("reset_password")
+
+  @@map("email_token_purpose")
 }
 
 model Tab {
