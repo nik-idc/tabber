@@ -1,6 +1,7 @@
 // Accounts, through the API: sign up, log in, log out, who's logged in, and
 // the email links.
 import { ACCOUNTS_ENABLED } from "../config";
+import { apiRequest } from "./api";
 
 export interface User {
   id: string;
@@ -9,48 +10,9 @@ export interface User {
   createdAt: string;
 }
 
-/** A failed request, with the API's message and one message per field. */
-export class ApiError extends Error {
-  readonly status: number;
-  readonly fieldErrors: Record<string, string>;
-
-  constructor(
-    message: string,
-    status: number,
-    fieldErrors: Record<string, string> = {},
-  ) {
-    super(message);
-    this.status = status;
-    this.fieldErrors = fieldErrors;
-  }
-}
-
 /** Sends a POST to the API. Throws ApiError if it fails. */
-async function post(path: string, body?: unknown): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      method: "POST",
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError("Can't reach the server. Try again later.", 0);
-  }
-  if (!response.ok) {
-    const data = (await response.json().catch(() => ({}))) as {
-      message?: unknown;
-      errors?: Record<string, string>;
-    };
-    throw new ApiError(
-      typeof data.message === "string"
-        ? data.message
-        : "Something went wrong. Try again.",
-      response.status,
-      data.errors,
-    );
-  }
-  return response;
+function post(path: string, body?: unknown): Promise<Response> {
+  return apiRequest("POST", path, { body });
 }
 
 /**

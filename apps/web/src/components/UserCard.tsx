@@ -1,7 +1,24 @@
-import { Avatar } from "./Avatar";
+import type { User } from "../data/account";
 import { cn } from "../utils/cn";
+import { Avatar } from "./Avatar";
 
-export function UserCard({ tabCount }: { tabCount: number }) {
+function countTabs(count: number) {
+  return count === 1 ? "1 tab" : `${count} tabs`;
+}
+
+/**
+ * Who the tabs belong to: the logged-in user, or, when logged out, a local
+ * user whose tabs are only in this browser.
+ */
+export function UserCard({
+  user,
+  cloudCount,
+  localCount,
+}: {
+  user: User | null;
+  cloudCount: number;
+  localCount: number;
+}) {
   return (
     <aside
       className={cn(
@@ -12,13 +29,23 @@ export function UserCard({ tabCount }: { tabCount: number }) {
     >
       <Avatar className="w-20 shrink-0 md:w-full" />
 
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">Local user</h2>
-        <p className="text-sm">
-          {tabCount === 1 ? "1 tab" : `${tabCount} tabs`}
-        </p>
-        <p className="text-xs text-muted">Stored in this browser</p>
-      </div>
+      {user ? (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">{user.username}</h2>
+          <p className="text-sm">{countTabs(cloudCount)} in your account</p>
+          {localCount > 0 && (
+            <p className="text-xs text-muted">
+              {countTabs(localCount)} on this device
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">Local user</h2>
+          <p className="text-sm">{countTabs(localCount)}</p>
+          <p className="text-xs text-muted">Stored in this browser</p>
+        </div>
+      )}
     </aside>
   );
 }

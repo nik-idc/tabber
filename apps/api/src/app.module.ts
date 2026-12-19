@@ -4,6 +4,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { MailModule } from "./mail/mail.module.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { TabsModule } from "./tabs/tabs.module.js";
 
 /** The root module. Each feature has its own module, listed here. */
 @Module({
@@ -27,6 +28,7 @@ import { PrismaModule } from "./prisma/prisma.module.js";
     }),
     HealthModule,
     AuthModule,
+    TabsModule,
   ],
 })
 export class AppModule {}

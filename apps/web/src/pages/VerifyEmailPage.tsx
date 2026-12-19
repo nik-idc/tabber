@@ -1,6 +1,7 @@
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { AuthNotice } from "../components/AuthNotice";
-import { ApiError, verifyEmail } from "../data/account";
+import { verifyEmail } from "../data/account";
+import { ApiError } from "../data/api";
 
 /**
  * Opened from the link in the confirmation email. Confirms the email as soon

@@ -7,7 +7,8 @@ import {
 } from "react-router";
 import { AuthForm } from "../components/AuthForm";
 import { TextField } from "../components/TextField";
-import { ApiError, resetPassword } from "../data/account";
+import { resetPassword } from "../data/account";
+import { ApiError } from "../data/api";
 import { resetPasswordSchema } from "@tabber/shared/auth";
 
 export async function resetPasswordAction({ request }: ActionFunctionArgs) {

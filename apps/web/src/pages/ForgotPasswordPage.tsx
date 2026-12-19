@@ -2,7 +2,8 @@ import { Link, useActionData, type ActionFunctionArgs } from "react-router";
 import { AuthForm } from "../components/AuthForm";
 import { AuthNotice } from "../components/AuthNotice";
 import { TextField } from "../components/TextField";
-import { ApiError, requestPasswordReset } from "../data/account";
+import { requestPasswordReset } from "../data/account";
+import { ApiError } from "../data/api";
 import { forgotPasswordSchema } from "@tabber/shared/auth";
 
 export async function forgotPasswordAction({ request }: ActionFunctionArgs) {

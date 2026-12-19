@@ -6,7 +6,8 @@ import {
 } from "react-router";
 import { AuthForm } from "../components/AuthForm";
 import { TextField } from "../components/TextField";
-import { ApiError, getCurrentUser, logIn } from "../data/account";
+import { getCurrentUser, logIn } from "../data/account";
+import { ApiError } from "../data/api";
 import { loginSchema } from "@tabber/shared/auth";
 
 /** Already logged in: nothing to do here. */

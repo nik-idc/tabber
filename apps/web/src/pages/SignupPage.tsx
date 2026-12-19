@@ -7,7 +7,8 @@ import {
 import { AuthForm } from "../components/AuthForm";
 import { AuthNotice } from "../components/AuthNotice";
 import { TextField } from "../components/TextField";
-import { ApiError, getCurrentUser, signUp } from "../data/account";
+import { getCurrentUser, signUp } from "../data/account";
+import { ApiError } from "../data/api";
 import { signupSchema } from "@tabber/shared/auth";
 
 /** Already logged in: nothing to do here. */

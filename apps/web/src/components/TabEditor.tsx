@@ -63,18 +63,24 @@ const playback: TabUIConfig["playback"] = {
 type TabEditorProps = {
   score: Score;
   /** Called after each change to the score, for example to save it. */
-  onEdit: () => void;
+  onEdit?: () => void;
+  /**
+   * Shows the score without editing tools, for other people's tabs. Only
+   * changes what's on screen: the server is what stops other people from
+   * saving.
+   */
+  readOnly?: boolean;
 };
 
 /**
  * The TabUI editor. React owns the `<div>`; TabUI owns everything inside it.
  * The editor is as tall as its parent, so give the parent a height.
  */
-export function TabEditor({ score, onEdit }: TabEditorProps) {
+export function TabEditor({ score, onEdit, readOnly = false }: TabEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   // Always calls the latest `onEdit`, without being an effect dependency. If
   // `onEdit` were a dependency, every new `onEdit` would restart the editor.
-  const handleEdit = useEffectEvent(onEdit);
+  const handleEdit = useEffectEvent(() => onEdit?.());
 
   useEffect(() => {
     const root = rootRef.current;
@@ -88,7 +94,9 @@ export function TabEditor({ score, onEdit }: TabEditorProps) {
     // No `theme` here: the colors come from CSS (`.tu-editor` in
     // `index.css`), so they follow the theme without restarting the editor.
     const editor = new TabUIEditor(root, score, {
-      interaction: { mode: TabUIEditorMode.Edit },
+      interaction: {
+        mode: readOnly ? TabUIEditorMode.ViewOnly : TabUIEditorMode.Edit,
+      },
       layout: { mode: TabUILayoutMode.Wrapped },
       playback,
     });
@@ -108,7 +116,7 @@ export function TabEditor({ score, onEdit }: TabEditorProps) {
       unsubscribe();
       editor.dispose();
     };
-  }, [score]);
+  }, [score, readOnly]);
 
   return <div ref={rootRef} />;
 }

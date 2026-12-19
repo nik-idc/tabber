@@ -49,16 +49,25 @@ export async function startTestApp(): Promise<TestApp> {
   };
 }
 
-/** A JSON POST request. */
-export function postJson(body: unknown, cookie?: string): RequestInit {
+/** A request with a JSON body, such as `sendJson("PATCH", { title })`. */
+export function sendJson(
+  method: string,
+  body: unknown,
+  cookie?: string,
+): RequestInit {
   return {
-    method: "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
       ...(cookie ? { Cookie: cookie } : {}),
     },
     body: JSON.stringify(body),
   };
+}
+
+/** A JSON POST request. */
+export function postJson(body: unknown, cookie?: string): RequestInit {
+  return sendJson("POST", body, cookie);
 }
 
 /** The `Set-Cookie` header for the session cookie, if the response has one. */
