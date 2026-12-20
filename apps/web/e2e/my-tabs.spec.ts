@@ -43,21 +43,18 @@ test("creates, edits, and deletes tabs, keeping them across reloads", async ({
     "Enter Sandman",
   );
 
-  // A double-click on Delete doesn't also answer the prompt.
-  await cards.first().getByRole("button", { name: "Delete" }).dblclick();
-  await expect(cards).toHaveCount(2);
-  await page.keyboard.press("Escape");
-
-  // "No" cancels a delete.
+  // Delete moves the tab to the trash, with a way to undo it.
   await cards.first().getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByText('Delete tab "Enter Sandman"?')).toBeVisible();
-  await page.getByRole("button", { name: "No" }).click();
-  await expect(cards).toHaveCount(2);
-
-  // "Yes" deletes.
-  await cards.first().getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Yes" }).click();
   await expect(cards).toHaveCount(1);
+  const notice = page.getByText("Moved Enter Sandman to the trash");
+  await expect(notice).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(cards).toHaveCount(2);
+  await expect(notice).toBeHidden();
+
+  await cards.first().getByRole("button", { name: "Delete" }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Trash (1)" })).toBeVisible();
 
   await page.reload();
   await expect(cards).toHaveCount(1);

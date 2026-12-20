@@ -15,6 +15,12 @@ type ConfirmProps = {
   onNo: () => void;
   /** Shows "Yes" in red, for actions like deleting. */
   danger?: boolean;
+  /**
+   * "card" (the default) fills a card: the question on top, "Yes" and "No"
+   * at the bottom corners. "row" fits in a row of buttons: everything on one
+   * line, with buttons as tall as the ones it replaces.
+   */
+  layout?: "card" | "row";
   className?: string;
 };
 
@@ -28,8 +34,15 @@ export function Confirm({
   onYes,
   onNo,
   danger = false,
+  layout = "card",
   className,
 }: ConfirmProps) {
+  const isRow = layout === "row";
+  // In a row, bordered like the page's other buttons, so the row keeps its
+  // height.
+  const buttonClass = isRow
+    ? "rounded-md border border-border px-3 py-1.5 font-medium"
+    : "rounded-md px-2 py-1 text-sm";
   const messageId = useId();
   const [isYesReady, setIsYesReady] = useState(false);
 
@@ -49,14 +62,24 @@ export function Confirm({
           onNo();
         }
       }}
-      className={cn("flex flex-col justify-between gap-4", className)}
+      className={cn(
+        isRow
+          ? "flex items-center gap-4"
+          : "flex flex-col justify-between gap-4",
+        className,
+      )}
     >
       {message && (
-        <p id={messageId} className="line-clamp-2 text-center break-words">
+        <p
+          id={messageId}
+          className={
+            isRow ? "font-medium" : "line-clamp-2 text-center break-words"
+          }
+        >
           {message}
         </p>
       )}
-      <div className="flex justify-between">
+      <div className={isRow ? "flex gap-2" : "flex justify-between"}>
         <button
           type="button"
           onClick={onYes}
@@ -64,8 +87,8 @@ export function Confirm({
           // ready, which hints that it just appeared.
           disabled={!isYesReady}
           className={cn(
-            "rounded-md px-2 py-1 text-sm transition hover:bg-hover",
-            "disabled:opacity-50",
+            buttonClass,
+            "transition hover:bg-hover disabled:opacity-50",
             danger ? "text-danger" : "text-fg",
           )}
         >
@@ -76,8 +99,8 @@ export function Confirm({
           onClick={onNo}
           autoFocus
           className={cn(
-            "rounded-md px-2 py-1 text-sm text-muted",
-            "transition-colors hover:bg-hover hover:text-fg",
+            buttonClass,
+            "text-muted transition-colors hover:bg-hover hover:text-fg",
           )}
         >
           No

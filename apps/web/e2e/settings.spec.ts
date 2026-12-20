@@ -86,7 +86,7 @@ test("the editor uses the theme's colors", async ({ page }) => {
   await page.goto("/settings");
   await pickTheme(page, "Dark theme", "Midnight");
 
-  await page.getByRole("link", { name: "My tabs" }).click();
+  await page.getByRole("link", { name: "Tabs", exact: true }).click();
   await page.getByRole("button", { name: "New tab" }).click();
   await page.getByRole("link", { name: "Open Untitled tab" }).click();
 

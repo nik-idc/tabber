@@ -5,6 +5,7 @@ import { MyTabsPage, myTabsAction, myTabsLoader } from "./pages/MyTabsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SearchPage, searchLoader } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TrashPage, trashAction, trashLoader } from "./pages/TrashPage";
 
 /**
  * Only added when accounts are on (see config.ts). Each page's code (and zod,
@@ -86,6 +87,12 @@ export const router = createBrowserRouter(
           Component: MyTabsPage,
           loader: myTabsLoader,
           action: myTabsAction,
+        },
+        {
+          path: "trash",
+          Component: TrashPage,
+          loader: trashLoader,
+          action: trashAction,
         },
         {
           path: "tab/:tabId",

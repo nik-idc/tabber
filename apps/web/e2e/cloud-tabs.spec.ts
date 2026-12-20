@@ -1,18 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createAccount, logIn, type User } from "./account-helpers";
-
-/** Creates a tab from My tabs, in the first list, and names it. */
-async function createTab(page: Page, title: string) {
-  await page.getByRole("button", { name: "New tab" }).click();
-  const titleInput = page
-    .getByRole("article")
-    .first()
-    .getByLabel("Title", { exact: true });
-  await expect(titleInput).toHaveValue("Untitled tab");
-  await titleInput.fill(title);
-  await titleInput.press("Enter");
-  await expect(page.getByRole("link", { name: `Open ${title}` })).toBeVisible();
-}
+import { createTab, setVisibility } from "./tab-helpers";
 
 /** A second browser with its own cookies and storage: another device. */
 async function otherDevice(browser: Browser, user?: User) {
@@ -122,7 +110,7 @@ test("shared tabs open read-only for others; private ones don't open", async ({
     visitor.getByRole("heading", { name: "Tab not found" }),
   ).toBeVisible();
 
-  await visibility.selectOption("unlisted");
+  await setVisibility(page, "unlisted");
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   // The change is saved right away.
   await page.reload();
@@ -135,7 +123,7 @@ test("shared tabs open read-only for others; private ones don't open", async ({
   await expect(visitor.locator(".tu-editor")).toHaveCount(1);
   await expect(saveStatus(visitor)).toHaveCount(0);
 
-  await visibility.selectOption("private");
+  await setVisibility(page, "private");
   await expect(page.getByRole("button", { name: "Copy link" })).toBeHidden();
   await visitor.reload();
   await expect(

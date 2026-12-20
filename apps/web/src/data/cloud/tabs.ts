@@ -6,14 +6,17 @@ import type {
   CloudTab,
   CloudTabSummary,
   SavedScore,
+  TrashedCloudTab,
 } from "@tabber/shared/tabs";
 import { ApiError, apiRequest } from "../api";
-import { compareBy } from "../tabLists";
+import { compareBy, compareTrashBy } from "../tabLists";
 import type {
   OpenedTab,
   TabChanges,
   TabSort,
   TabSummary,
+  TrashSort,
+  TrashedTab,
   Visibility,
 } from "../types";
 
@@ -21,17 +24,39 @@ function toSummary(tab: CloudTabSummary): TabSummary {
   return { ...tab, storage: "cloud" };
 }
 
-/** The logged-in user's tabs, sorted. Null when nobody is logged in. */
-export async function listTabs(sort: TabSort): Promise<TabSummary[] | null> {
+/** GETs a list that needs a login. Null when nobody is logged in. */
+async function getList<T>(path: string): Promise<T[] | null> {
   let response;
   try {
-    response = await apiRequest("GET", "/tabs");
+    response = await apiRequest("GET", path);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
-  const tabs = ((await response.json()) as CloudTabSummary[]).map(toSummary);
-  return tabs.sort(compareBy[sort]);
+  return (await response.json()) as T[];
+}
+
+/**
+ * The logged-in user's tabs, sorted, without the ones in the trash. Null
+ * when nobody is logged in.
+ */
+export async function listTabs(sort: TabSort): Promise<TabSummary[] | null> {
+  const tabs = await getList<CloudTabSummary>("/tabs");
+  return tabs && tabs.map(toSummary).sort(compareBy[sort]);
+}
+
+/**
+ * The logged-in user's tabs in the trash, sorted. Null when nobody is
+ * logged in.
+ */
+export async function listTrash(sort: TrashSort): Promise<TrashedTab[] | null> {
+  const tabs = await getList<TrashedCloudTab>("/tabs/trash");
+  return (
+    tabs &&
+    tabs
+      .map((tab): TrashedTab => ({ ...tab, storage: "cloud" }))
+      .sort(compareTrashBy[sort])
+  );
 }
 
 /**
@@ -58,6 +83,7 @@ export async function getTab(id: string): Promise<OpenedTab | undefined> {
     visibility: tab.visibility,
     revision: tab.revision,
     ownerUsername: tab.ownerUsername,
+    deletedAt: tab.deletedAt,
   };
 }
 
@@ -82,9 +108,29 @@ export async function moveTab(id: string, toIndex: number): Promise<void> {
   await apiRequest("POST", `/tabs/${id}/move`, { body: { toIndex } });
 }
 
-/** Deletes a tab for good. */
-export async function deleteTab(id: string): Promise<void> {
+/** Moves a tab to the trash. */
+export async function trashTab(id: string): Promise<void> {
   await apiRequest("DELETE", `/tabs/${id}`);
+}
+
+/** Takes a tab out of the trash, back to its old place. */
+export async function restoreTab(id: string): Promise<void> {
+  await apiRequest("POST", `/tabs/${id}/restore`);
+}
+
+/** Takes every tab out of the trash, each back to its old place. */
+export async function restoreAll(): Promise<void> {
+  await apiRequest("POST", "/tabs/trash/restore");
+}
+
+/** Deletes a tab in the trash for good. */
+export async function deleteForever(id: string): Promise<void> {
+  await apiRequest("DELETE", `/tabs/${id}/forever`);
+}
+
+/** Deletes every tab in the trash for good. */
+export async function emptyTrash(): Promise<void> {
+  await apiRequest("DELETE", "/tabs/trash");
 }
 
 /**

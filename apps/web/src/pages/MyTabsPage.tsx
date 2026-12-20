@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   Form,
   Link,
@@ -6,21 +6,26 @@ import {
   useActionData,
   useFetcher,
   useLoaderData,
-  useRouteLoaderData,
-  useSearchParams,
   useSubmit,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
 } from "react-router";
+import { TRASH_FETCHER_KEY } from "../components/TabCard";
 import { TabList } from "../components/TabList";
-import { TabStrip } from "../components/TabStrip";
-import { UserCard } from "../components/UserCard";
+import {
+  PAGE_BUTTON_CLASS,
+  SortSelect,
+  StorageLists,
+  TabsPageLayout,
+} from "../components/TabsPageLayout";
 import {
   TAB_SORTS,
   createTab,
-  deleteTab,
   listTabs,
+  listTrash,
   moveTab,
+  restoreTab,
+  trashTab,
   updateTab,
   type TabChanges,
   type TabSort,
@@ -28,7 +33,6 @@ import {
   type TabSummary,
 } from "../data/tabs";
 import { TAB_FILE_ACCEPT, TabFileError, readTabFile } from "../files/tabFiles";
-import type { rootLoader } from "../layouts/RootLayout";
 import { cn } from "../utils/cn";
 
 const SORT_LABELS: Record<TabSort, string> = {
@@ -44,7 +48,9 @@ export async function myTabsLoader({ request }: LoaderFunctionArgs) {
   // be bookmarked. Anything unknown falls back to the custom order.
   const param = new URL(request.url).searchParams.get("sort");
   const sort = TAB_SORTS.find((s) => s === param) ?? "custom";
-  return { ...(await listTabs(sort)), sort };
+  const [tabs, trash] = await Promise.all([listTabs(sort), listTrash()]);
+  const trashCount = trash.local.length + (trash.cloud?.length ?? 0);
+  return { ...tabs, sort, trashCount };
 }
 
 /**
@@ -80,8 +86,15 @@ export async function myTabsAction({ request }: ActionFunctionArgs) {
       await moveTab(storage, id, Number(form.get("toIndex")));
       break;
     case "delete":
-      await deleteTab(storage, id);
-      break;
+      await trashTab(storage, id);
+      // For the "Moved to the trash" notice and its Undo button.
+      return {
+        outcome: "trashed",
+        tab: { id, storage, title: String(form.get("title")) },
+      } as const;
+    case "restore":
+      await restoreTab(storage, id);
+      return { outcome: "restored" } as const;
     case "import":
       return importTab(storage, form.get("file"));
     default:
@@ -122,15 +135,10 @@ async function importTab(storage: TabStorage, file: FormDataEntryValue | null) {
 }
 
 export function MyTabsPage() {
-  const { local, cloud, cloudError, sort } =
+  const { local, cloud, cloudError, sort, trashCount } =
     useLoaderData<typeof myTabsLoader>();
-  // The layout's loader data: who's logged in. "root" is its route id.
-  const user = useRouteLoaderData<typeof rootLoader>("root")?.user ?? null;
   // While logged in, new and imported tabs go to the account.
   const newTabStorage: TabStorage = cloud ? "cloud" : "local";
-  const [searchParams, setSearchParams] = useSearchParams();
-  // Which list shows while logged in. In the URL, like the sort.
-  const list = searchParams.get("list") === "device" ? "device" : "account";
   // What the last import returned, if it didn't open the new tab. Cleared by
   // the next form submission, such as "New tab".
   const actionData = useActionData<typeof myTabsAction>();
@@ -138,197 +146,175 @@ export function MyTabsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    // On narrow screens, the user card goes below the tabs.
-    <div
-      className={cn(
-        "mx-auto flex max-w-6xl flex-col gap-8 p-4 sm:p-6",
-        "md:flex-row md:items-start md:justify-between",
-      )}
-    >
-      <section className="flex flex-1 flex-col gap-4">
-        {/* `flex-wrap` moves what doesn't fit to the next line. */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold">My tabs</h1>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm text-muted">
-              Sort by
-              <select
-                value={sort}
-                // Changing the URL's `?sort=` reruns the loader. `replace`
-                // swaps the history entry, so Back doesn't step through every
-                // sort you tried.
-                onChange={(event) =>
-                  setSearchParams(
-                    (params) => {
-                      params.set("sort", event.target.value);
-                      return params;
-                    },
-                    { replace: true },
-                  )
-                }
-                className={cn(
-                  "rounded-md border border-border bg-surface px-2 py-1.5",
-                  "text-base text-fg",
-                )}
-              >
-                {TAB_SORTS.map((option) => (
-                  <option key={option} value={option}>
-                    {SORT_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {/* Grouped, so the two buttons wrap together. */}
-            <div className="flex items-center gap-4">
-              {/*
+    <TabsPageLayout
+      page="tabs"
+      trashCount={trashCount}
+      cloudCount={cloud?.length ?? 0}
+      localCount={local.length}
+      actions={
+        <>
+          <SortSelect value={sort} labels={SORT_LABELS} />
+          {/* Grouped, so the two buttons wrap together. */}
+          <div className="flex items-center gap-4">
+            {/*
               The file input is hidden; the button opens its file picker.
               Picking a file sends the form right away. `multipart/form-data`
               is the encoding that can carry a file.
             */}
-              <Form method="post" encType="multipart/form-data">
-                <input type="hidden" name="intent" value="import" />
-                <input type="hidden" name="storage" value={newTabStorage} />
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  name="file"
-                  accept={TAB_FILE_ACCEPT}
-                  hidden
-                  onChange={(event) => {
-                    void submit(event.currentTarget.form);
-                    // Lets you pick the same file again after an error.
-                    event.currentTarget.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className={cn(
-                    "rounded-md border border-border px-3 py-1.5 font-medium",
-                    "cursor-pointer transition-colors hover:bg-surface",
-                  )}
-                >
-                  Import
-                </button>
-              </Form>
-              <Form method="post">
-                <input type="hidden" name="intent" value="create" />
-                <input type="hidden" name="storage" value={newTabStorage} />
-                <button
-                  type="submit"
-                  className={cn(
-                    // The invisible border makes it as tall as Import.
-                    "rounded-md border border-transparent bg-accent px-3 py-1.5",
-                    "cursor-pointer font-medium text-page",
-                    "transition-opacity hover:opacity-90",
-                  )}
-                >
-                  New tab
-                </button>
-              </Form>
-            </div>
+            <Form method="post" encType="multipart/form-data">
+              <input type="hidden" name="intent" value="import" />
+              <input type="hidden" name="storage" value={newTabStorage} />
+              <input
+                ref={fileInputRef}
+                type="file"
+                name="file"
+                accept={TAB_FILE_ACCEPT}
+                hidden
+                onChange={(event) => {
+                  void submit(event.currentTarget.form);
+                  // Lets you pick the same file again after an error.
+                  event.currentTarget.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={PAGE_BUTTON_CLASS}
+              >
+                Import
+              </button>
+            </Form>
+            <Form method="post">
+              <input type="hidden" name="intent" value="create" />
+              <input type="hidden" name="storage" value={newTabStorage} />
+              <button
+                type="submit"
+                className={cn(
+                  // The invisible border makes it as tall as Import.
+                  "rounded-md border border-transparent bg-accent px-3 py-1.5",
+                  "cursor-pointer font-medium text-page",
+                  "transition-opacity hover:opacity-90",
+                )}
+              >
+                New tab
+              </button>
+            </Form>
           </div>
-        </div>
-
-        {actionData?.outcome === "error" && (
-          <p role="alert" className="text-danger">
-            {actionData.error}
+        </>
+      }
+    >
+      {actionData?.outcome === "error" && (
+        <p role="alert" className="text-danger">
+          {actionData.error}
+        </p>
+      )}
+      {actionData?.outcome === "warnings" && (
+        <div
+          role="status"
+          className="flex flex-col gap-2 rounded-md border border-border p-4"
+        >
+          <p>
+            Imported <strong>{actionData.imported.title}</strong>, but some of
+            it was left out:
           </p>
-        )}
-        {actionData?.outcome === "warnings" && (
-          <div
-            role="status"
-            className="flex flex-col gap-2 rounded-md border border-border p-4"
+          <ul className="list-disc pl-6 text-sm text-muted">
+            {actionData.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+          <Link
+            to={`/tab/${actionData.imported.id}`}
+            className="self-start text-accent hover:underline"
           >
-            <p>
-              Imported <strong>{actionData.imported.title}</strong>, but some of
-              it was left out:
-            </p>
-            <ul className="list-disc pl-6 text-sm text-muted">
-              {actionData.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-            <Link
-              to={`/tab/${actionData.imported.id}`}
-              className="self-start text-accent hover:underline"
-            >
-              Open {actionData.imported.title}
-            </Link>
-          </div>
-        )}
+            Open {actionData.imported.title}
+          </Link>
+        </div>
+      )}
 
-        {cloud && local.length > 0 ? (
-          // Tabs to switch between the two lists. The "On this device" tab
-          // only exists when there's something in it.
-          <TabStrip
-            label="Where the tabs are stored"
-            items={[
-              { key: "account", label: `In your account (${cloud.length})` },
-              { key: "device", label: `On this device (${local.length})` },
-            ]}
-            selected={list}
-            onSelect={(key) =>
-              setSearchParams(
-                (params) => {
-                  params.set("list", key);
-                  return params;
+      <StorageLists
+        local={local}
+        cloud={cloud}
+        cloudError={cloudError}
+        render={(tabs, storage, description) => (
+          <TabSection
+            description={description}
+            tabs={tabs}
+            storage={storage}
+            canReorder={sort === "custom"}
+            empty={
+              storage === "local"
+                ? "No tabs yet. Create one to get started."
+                : "No tabs in your account yet. Create one to get started."
+            }
+          />
+        )}
+      />
+      <TrashedNotice />
+    </TabsPageLayout>
+  );
+}
+
+/**
+ * "Moved to the trash", with Undo, after a card's Delete button. Stays until
+ * Undo, Close, or the next delete.
+ */
+function TrashedNotice() {
+  // The same fetcher the cards' Delete buttons use (see TabCard). Undo goes
+  // through it too, which replaces its data and so hides the notice.
+  const fetcher = useFetcher<typeof myTabsAction>({ key: TRASH_FETCHER_KEY });
+  // The answer the user closed, so the notice stays hidden for it.
+  const [closed, setClosed] = useState<unknown>(null);
+  const answer = fetcher.data;
+  const trashed = answer?.outcome === "trashed" && answer !== closed;
+
+  return (
+    // Always in the page, so screen readers announce what appears in it.
+    <div
+      role="status"
+      className="fixed bottom-4 left-1/2 z-20 -translate-x-1/2 px-4"
+    >
+      {trashed && (
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-md border border-border",
+            "bg-surface py-2 pr-2 pl-4 shadow-lg",
+          )}
+        >
+          <p className="line-clamp-1 break-all">
+            Moved <strong>{answer.tab.title}</strong> to the trash
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              void fetcher.submit(
+                {
+                  intent: "restore",
+                  id: answer.tab.id,
+                  storage: answer.tab.storage,
                 },
-                { replace: true },
+                { method: "post" },
               )
             }
+            className={cn(
+              "rounded-md px-2 py-1 font-medium text-accent",
+              "transition-colors hover:bg-hover",
+            )}
           >
-            {/*
-              Both lists have a line of text above them, so the cards don't
-              jump up or down when switching.
-            */}
-            {list === "account" ? (
-              <TabSection
-                description="Saved in your account, on every device you log in on."
-                tabs={cloud}
-                storage="cloud"
-                canReorder={sort === "custom"}
-                empty="No tabs in your account yet. Create one to get started."
-              />
-            ) : (
-              <TabSection
-                description="Only in this browser, not in your account."
-                tabs={local}
-                storage="local"
-                canReorder={sort === "custom"}
-              />
+            Undo
+          </button>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => setClosed(answer)}
+            className={cn(
+              "rounded-md px-2 py-1 text-muted",
+              "transition-colors hover:bg-hover hover:text-fg",
             )}
-          </TabStrip>
-        ) : cloud ? (
-          <TabSection
-            tabs={cloud}
-            storage="cloud"
-            canReorder={sort === "custom"}
-            empty="No tabs in your account yet. Create one to get started."
-          />
-        ) : (
-          <>
-            {cloudError && (
-              <p role="alert" className="text-danger">
-                Couldn't load the tabs in your account: {cloudError} Only the
-                tabs on this device are shown.
-              </p>
-            )}
-            <TabSection
-              tabs={local}
-              storage="local"
-              canReorder={sort === "custom"}
-              empty="No tabs yet. Create one to get started."
-            />
-          </>
-        )}
-      </section>
-
-      <UserCard
-        user={user}
-        cloudCount={cloud?.length ?? 0}
-        localCount={local.length}
-      />
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -352,6 +338,14 @@ function TabSection({
   empty?: string;
 }) {
   const moveFetcher = useFetcher();
+  // While a tab is being moved to the trash, it's hidden right away, before
+  // the list is loaded again.
+  const trashFetcher = useFetcher({ key: TRASH_FETCHER_KEY });
+  const trashingId =
+    trashFetcher.formData?.get("intent") === "delete"
+      ? trashFetcher.formData.get("id")
+      : null;
+  const shown = tabs.filter((tab) => tab.id !== trashingId);
 
   function moveTabTo(id: string, toIndex: number) {
     void moveFetcher.submit(
@@ -363,10 +357,10 @@ function TabSection({
   return (
     <div className="flex flex-col gap-3">
       {description && <p className="text-sm text-muted">{description}</p>}
-      {tabs.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-muted">{empty}</p>
       ) : (
-        <TabList tabs={tabs} canReorder={canReorder} onMove={moveTabTo} />
+        <TabList tabs={shown} canReorder={canReorder} onMove={moveTabTo} />
       )}
     </div>
   );

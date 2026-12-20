@@ -1,4 +1,11 @@
-import { Link, NavLink, Outlet, redirect, useLoaderData } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  redirect,
+  useLoaderData,
+  useMatch,
+} from "react-router";
 import { AccountMenu } from "../components/AccountMenu";
 import { SearchBox } from "../components/SearchBox";
 import { ACCOUNTS_ENABLED } from "../config";
@@ -31,6 +38,8 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 
 export function RootLayout() {
   const { user } = useLoaderData<typeof rootLoader>();
+  // Non-null while the trash page is open.
+  const isTrashOpen = useMatch("/trash") !== null;
 
   return (
     // A column as tall as the screen: the footer sits at the bottom even on
@@ -54,8 +63,17 @@ export function RootLayout() {
               Tabber
             </Link>
             <nav aria-label="Main">
-              <NavLink to="/me" className={navLinkClass}>
-                My tabs
+              {/*
+                The trash is part of the tabs pages (it shares their layout),
+                so the link stays highlighted there too.
+              */}
+              <NavLink
+                to="/me"
+                className={({ isActive }) =>
+                  navLinkClass({ isActive: isActive || isTrashOpen })
+                }
+              >
+                Tabs
               </NavLink>
             </nav>
           </div>

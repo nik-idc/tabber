@@ -18,49 +18,82 @@ import type {
   TabSort,
   TabStorage,
   TabSummary,
+  TrashSort,
+  TrashedTab,
   Visibility,
 } from "./types";
 
 export { DEFAULT_TAB_TITLE };
-export { TAB_SORTS } from "./types";
+export { TAB_SORTS, TRASH_SORTS } from "./types";
 export type {
   OpenedTab,
   TabChanges,
   TabSort,
   TabStorage,
   TabSummary,
+  TrashSort,
+  TrashedTab,
   Visibility,
 } from "./types";
 
-/** Everything on the My tabs page. */
-export interface MyTabs {
-  local: TabSummary[];
+/** Tabs from this browser and from the account. */
+export interface TabLists<T> {
+  local: T[];
   /** The account's tabs, or null when nobody is logged in. */
-  cloud: TabSummary[] | null;
+  cloud: T[] | null;
   /** Set when the account's tabs couldn't be loaded. Local ones still work. */
   cloudError?: string;
 }
 
-/** The tabs in this browser and in the account, if logged in, sorted. */
-export async function listTabs(sort: TabSort = "custom"): Promise<MyTabs> {
+/**
+ * Loads a list from this browser and one from the account, at the same time.
+ * If the account's list fails, the local one still shows.
+ */
+async function bothLists<T>(
+  loadLocal: () => Promise<T[]>,
+  loadCloud: () => Promise<T[] | null>,
+): Promise<TabLists<T>> {
   const [localTabs, cloudResult] = await Promise.all([
-    local.listTabs(sort),
-    listCloudTabs(sort),
+    loadLocal(),
+    loadCloudList(loadCloud),
   ]);
   return { local: localTabs, ...cloudResult };
 }
 
-async function listCloudTabs(
-  sort: TabSort,
-): Promise<Pick<MyTabs, "cloud" | "cloudError">> {
+async function loadCloudList<T>(
+  load: () => Promise<T[] | null>,
+): Promise<Pick<TabLists<T>, "cloud" | "cloudError">> {
   if (!ACCOUNTS_ENABLED) return { cloud: null };
   try {
-    return { cloud: await cloud.listTabs(sort) };
+    return { cloud: await load() };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     console.error("Loading the account's tabs failed:", error);
     return { cloud: null, cloudError: error.message };
   }
+}
+
+/**
+ * The tabs in this browser and in the account, if logged in, sorted. Tabs in
+ * the trash are left out.
+ */
+export function listTabs(
+  sort: TabSort = "custom",
+): Promise<TabLists<TabSummary>> {
+  return bothLists(
+    () => local.listTabs(sort),
+    () => cloud.listTabs(sort),
+  );
+}
+
+/** The tabs in the trash, in this browser and in the account, if logged in. */
+export function listTrash(
+  sort: TrashSort = "deleted",
+): Promise<TabLists<TrashedTab>> {
+  return bothLists(
+    () => local.listTrash(sort),
+    () => cloud.listTrash(sort),
+  );
 }
 
 /**
@@ -76,13 +109,14 @@ export async function searchTabs(query: string): Promise<TabSummary[]> {
 
 /**
  * Opens a tab: one in this browser, or one on the server that's yours or
- * shared with a link. Undefined if there's no such tab you can open.
+ * shared with a link. Undefined if there's no such tab you can open. Your
+ * own tabs open even from the trash, with `deletedAt` set.
  */
 export async function openTab(id: string): Promise<OpenedTab | undefined> {
   // Local first: it's quick, and works without the server. Ids are random,
   // so a local and a cloud tab never share one.
-  const score = await local.getScore(id);
-  if (score) return { id, storage: "local", score, canEdit: true };
+  const tab = await local.openTab(id);
+  if (tab) return tab;
   return ACCOUNTS_ENABLED ? cloud.getTab(id) : undefined;
 }
 
@@ -136,9 +170,31 @@ export function moveTab(
     : local.moveTab(id, toIndex);
 }
 
-/** Deletes a tab and its score. */
-export function deleteTab(storage: TabStorage, id: string): Promise<void> {
-  return storage === "cloud" ? cloud.deleteTab(id) : local.deleteTab(id);
+/** Moves a tab to the trash. */
+export function trashTab(storage: TabStorage, id: string): Promise<void> {
+  return storage === "cloud" ? cloud.trashTab(id) : local.trashTab(id);
+}
+
+/** Takes a tab out of the trash, back to its old place in the list. */
+export function restoreTab(storage: TabStorage, id: string): Promise<void> {
+  return storage === "cloud" ? cloud.restoreTab(id) : local.restoreTab(id);
+}
+
+/** Takes every tab in one trash (this browser's or the account's) out. */
+export function restoreAll(storage: TabStorage): Promise<void> {
+  return storage === "cloud" ? cloud.restoreAll() : local.restoreAll();
+}
+
+/** Deletes a tab in the trash, and its score, for good. */
+export function deleteForever(storage: TabStorage, id: string): Promise<void> {
+  return storage === "cloud"
+    ? cloud.deleteForever(id)
+    : local.deleteForever(id);
+}
+
+/** Deletes every tab in one trash (this browser's or the account's). */
+export function emptyTrash(storage: TabStorage): Promise<void> {
+  return storage === "cloud" ? cloud.emptyTrash() : local.emptyTrash();
 }
 
 /**
