@@ -50,6 +50,23 @@ export interface CloudTab extends CloudTabSummary {
   /** Whether the logged-in user owns the tab and may change it. */
   isOwner: boolean;
   ownerUsername: string;
+  /**
+   * When the tab was moved to the trash (ISO date and time), or null. Only
+   * its owner can open a tab in the trash; for anyone else it's gone.
+   */
+  deletedAt: string | null;
+}
+
+/**
+ * How many days a deleted tab stays in the trash. After that, it's deleted
+ * forever.
+ */
+export const TRASH_DAYS = 30;
+
+/** A tab in the trash. */
+export interface TrashedCloudTab extends CloudTabSummary {
+  /** When it was moved to the trash. ISO date and time. */
+  deletedAt: string;
 }
 
 /** The answer to a score save. */

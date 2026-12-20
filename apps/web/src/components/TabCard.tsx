@@ -1,15 +1,19 @@
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { Link, useFetcher } from "react-router";
 import gripIconUrl from "../assets/grip.svg";
 import { DEFAULT_TAB_TITLE, type TabSummary } from "../data/tabs";
 import { cn } from "../utils/cn";
-import { Confirm } from "./Confirm";
 import { Icon } from "./Icon";
 import { InlineInput } from "./InlineInput";
 
 const VISIBILITY_LABELS = { unlisted: "Unlisted", public: "Public" };
+
+/**
+ * Every card's Delete button submits through one shared fetcher with this
+ * key. The page reads the same fetcher to show "Moved to the trash · Undo",
+ * which must stay after the deleted card is gone.
+ */
+export const TRASH_FETCHER_KEY = "trash-tab";
 
 type TabCardProps = {
   tab: TabSummary;
@@ -31,24 +35,16 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
     data: { title: tab.title },
   });
 
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const deleteButtonRef = useRef<HTMLButtonElement>(null);
   // A fetcher submits to the route's action without navigating away. Each
   // card gets its own, so cards don't interfere with each other.
   const fetcher = useFetcher();
+  const trashFetcher = useFetcher({ key: TRASH_FETCHER_KEY });
 
   function update(field: "title" | "artist", value: string) {
     void fetcher.submit(
       { intent: "update", id: tab.id, storage: tab.storage, [field]: value },
       { method: "post" },
     );
-  }
-
-  function cancelDelete() {
-    // flushSync applies the state change right away, so the Delete button is
-    // usable again before we move focus back to it.
-    flushSync(() => setIsConfirmingDelete(false));
-    deleteButtonRef.current?.focus();
   }
 
   return (
@@ -60,11 +56,7 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
         isDragging && "z-10 shadow-lg",
       )}
     >
-      {/*
-        `inert` makes the content unclickable and skipped by the Tab key while
-        the delete prompt covers it.
-      */}
-      <div inert={isConfirmingDelete} className="flex flex-col gap-1 p-4">
+      <div className="flex flex-col gap-1 p-4">
         {/*
           Covers the whole card, so a click anywhere opens the tab. Inputs and
           buttons are `relative`, which puts them on top of the link.
@@ -120,10 +112,21 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
         </p>
 
         <div className="mt-2 flex justify-end">
+          {/* No "Are you sure?": the tab goes to the trash, and the page
+              offers Undo. */}
           <button
-            ref={deleteButtonRef}
             type="button"
-            onClick={() => setIsConfirmingDelete(true)}
+            onClick={() =>
+              void trashFetcher.submit(
+                {
+                  intent: "delete",
+                  id: tab.id,
+                  storage: tab.storage,
+                  title: tab.title,
+                },
+                { method: "post" },
+              )
+            }
             className={cn(
               "relative rounded-md px-2 py-1 text-sm text-danger",
               "transition-colors hover:bg-surface-alt",
@@ -133,21 +136,6 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
           </button>
         </div>
       </div>
-
-      {isConfirmingDelete && (
-        <Confirm
-          message={`Delete tab "${tab.title}"?`}
-          danger
-          onYes={() =>
-            void fetcher.submit(
-              { intent: "delete", id: tab.id, storage: tab.storage },
-              { method: "post" },
-            )
-          }
-          onNo={cancelDelete}
-          className="absolute inset-0 rounded-md bg-inherit p-4"
-        />
-      )}
     </article>
   );
 }

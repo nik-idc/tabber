@@ -82,9 +82,14 @@ model Tab {
   createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   // Set by the API when the tab is edited, not when it's only moved.
   updatedAt  DateTime   @default(now()) @map("updated_at") @db.Timestamptz(3)
+  // Set when the tab is moved to the trash. Tabs in the trash are left out
+  // of lists, can't be changed, and are deleted for good after 30 days.
+  deletedAt  DateTime?  @map("deleted_at") @db.Timestamptz(3)
   owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
+  // For finding the tabs whose time in the trash is up.
+  @@index([deletedAt])
   @@map("tabs")
 }
 

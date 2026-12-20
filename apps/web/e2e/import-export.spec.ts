@@ -36,7 +36,7 @@ async function readText(download: Download) {
 
 /** Imports a file from My tabs through the Import button's file picker. */
 async function importFile(page: Page, path: string) {
-  await page.getByRole("link", { name: "My tabs", exact: true }).click();
+  await page.getByRole("link", { name: "Tabs", exact: true }).click();
   const chooserPromise = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Import" }).click();
   const chooser = await chooserPromise;

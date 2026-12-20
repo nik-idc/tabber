@@ -93,7 +93,7 @@ test("saves before leaving the page, without waiting", async ({ page }) => {
     .locator(".tu-editor")
     .getByLabel("Score name")
     .fill("Fade to Black");
-  await page.getByRole("link", { name: "My tabs", exact: true }).click();
+  await page.getByRole("link", { name: "Tabs", exact: true }).click();
 
   // My tabs shows the new title, so the save finished before it loaded.
   await expect(

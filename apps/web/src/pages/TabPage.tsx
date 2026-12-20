@@ -8,19 +8,23 @@
 import { deserializeScore, type Score } from "@atikincode/tabui";
 import { useState, type ReactNode } from "react";
 import {
+  Form,
   Link,
   data,
   isRouteErrorResponse,
   useLoaderData,
+  useNavigation,
   useRouteError,
+  type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { TabEditor } from "../components/TabEditor";
 import { VisibilityPicker } from "../components/VisibilityPicker";
-import { openTab, scoreSaver, type OpenedTab } from "../data/tabs";
+import { openTab, restoreTab, scoreSaver, type OpenedTab } from "../data/tabs";
 import { downloadTabFile } from "../files/tabFiles";
 import { useAutosave, type SaveStatus } from "../hooks/useAutosave";
+import { deletionText } from "../utils/trash";
 
 const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
   saved: "Saved",
@@ -42,20 +46,35 @@ export async function loader({ params }: LoaderFunctionArgs) {
   return { tab, score: deserializeScore(tab.score) };
 }
 
+/** The page's only form: Restore, on a tab in the trash. */
+export async function action({ request, params }: ActionFunctionArgs) {
+  const form = await request.formData();
+  const storage = form.get("storage") === "cloud" ? "cloud" : "local";
+  await restoreTab(storage, params["tabId"] ?? "");
+  return null;
+}
+
 /**
  * Decides whether the loader runs again. By default it reruns after any
  * action, which would give TabEditor a new score and restart the editor,
- * losing undo history and the selection. Only reload for a different tab.
+ * losing undo history and the selection. Only reload for a different tab,
+ * or after Restore, which turns the trashed tab back into an editable one.
  */
 export function shouldRevalidate({
   currentParams,
   nextParams,
+  formMethod,
 }: ShouldRevalidateFunctionArgs) {
-  return currentParams["tabId"] !== nextParams["tabId"];
+  return (
+    currentParams["tabId"] !== nextParams["tabId"] || formMethod === "POST"
+  );
 }
 
 export function Component() {
   const { tab, score } = useLoaderData<typeof loader>();
+  if (tab.deletedAt) {
+    return <TrashedTab key={tab.id} tab={tab} score={score} />;
+  }
   // `key`: a different tab starts fresh, with its own saver and status.
   return tab.canEdit ? (
     <EditableTab key={tab.id} tab={tab} score={score} />
@@ -140,6 +159,40 @@ function ReadOnlyTab({ tab, score }: TabProps) {
           View only
           {tab.storage === "cloud" && <> · Shared by {tab.ownerUsername}</>}
         </p>
+      }
+    />
+  );
+}
+
+/**
+ * Your own tab, in the trash. It can be read, but not changed until it's
+ * restored. (Anyone else gets "Tab not found".)
+ */
+function TrashedTab({ tab, score }: TabProps) {
+  const navigation = useNavigation();
+  return (
+    <TabLayout
+      editor={<TabEditor score={score} readOnly />}
+      status={
+        <p>
+          This tab is in the trash.{" "}
+          <span className="text-muted">
+            {/* Never null here; the check is for TypeScript. */}
+            {tab.deletedAt && deletionText(tab.deletedAt)}.
+          </span>
+        </p>
+      }
+      actions={
+        <Form method="post">
+          <input type="hidden" name="storage" value={tab.storage} />
+          <button
+            type="submit"
+            disabled={navigation.state !== "idle"}
+            className={BUTTON_CLASS}
+          >
+            Restore
+          </button>
+        </Form>
       }
     />
   );

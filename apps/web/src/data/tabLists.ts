@@ -1,7 +1,7 @@
 // Sorting and searching a list of tabs, the same way wherever the tabs are
 // stored.
 import { getQueryWords, normalizeText } from "../utils/searchText";
-import type { TabSort, TabSummary } from "./types";
+import type { TabSort, TabSummary, TrashSort, TrashedTab } from "./types";
 
 /** The fields that sorting and searching look at. */
 type ListedTab = Pick<
@@ -22,6 +22,15 @@ export const compareBy: Record<
     Number(a.artist === "") - Number(b.artist === "") ||
     a.artist.localeCompare(b.artist) ||
     a.title.localeCompare(b.title),
+};
+
+/** How each trash sort orders two tabs. Negative means `a` comes first. */
+export const compareTrashBy: Record<
+  TrashSort,
+  (a: TrashedTab, b: TrashedTab) => number
+> = {
+  deleted: (a, b) => b.deletedAt.localeCompare(a.deletedAt),
+  title: compareBy.title,
 };
 
 /**

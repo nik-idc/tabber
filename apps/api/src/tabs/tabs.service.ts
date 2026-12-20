@@ -6,9 +6,11 @@ import {
 import type { SerializedScoreV1 } from "@atikincode/tabui";
 import {
   DEFAULT_TAB_TITLE,
+  TRASH_DAYS,
   type CloudTab,
   type CloudTabSummary,
   type SavedScore,
+  type TrashedCloudTab,
   type Visibility,
 } from "@tabber/shared/tabs";
 import {
@@ -32,6 +34,8 @@ const SUMMARY_FIELDS = {
 } as const;
 
 type SummaryRow = Prisma.TabGetPayload<{ select: typeof SUMMARY_FIELDS }>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The database spells visibilities in capitals, the API in lowercase. */
 const TO_DB_VISIBILITY: Record<Visibility, DbVisibility> = {
@@ -104,10 +108,10 @@ export class TabsService {
     private readonly scores: ScoreCheckerService,
   ) {}
 
-  /** The owner's tabs, in their custom order. */
+  /** The owner's tabs, in their custom order. Tabs in the trash are left out. */
   async list(ownerId: string): Promise<CloudTabSummary[]> {
     const rows = await this.prisma.tab.findMany({
-      where: { ownerId },
+      where: { ownerId, deletedAt: null },
       select: SUMMARY_FIELDS,
       orderBy: { position: "asc" },
     });
@@ -117,6 +121,8 @@ export class TabsService {
   /** Creates a tab from a score. It goes first in the custom order. */
   async create(ownerId: string, score: unknown): Promise<CloudTabSummary> {
     const checked = withTitleAndArtist(await this.scores.check(score));
+    // Tabs in the trash count too: one restored later keeps its old
+    // position, and this way it doesn't share it with the new tab.
     const first = await this.prisma.tab.findFirst({
       where: { ownerId },
       select: { position: true },
@@ -135,7 +141,8 @@ export class TabsService {
 
   /**
    * A tab with its score, for its owner, or for anyone if it isn't private.
-   * `viewerId` is the logged-in user, if any.
+   * `viewerId` is the logged-in user, if any. A tab in the trash opens only
+   * for its owner, who can restore it.
    */
   async get(id: string, viewerId: string | undefined): Promise<CloudTab> {
     const row = await this.prisma.tab.findUnique({
@@ -145,18 +152,20 @@ export class TabsService {
         score: true,
         ownerId: true,
         owner: { select: { username: true } },
+        deletedAt: true,
       },
     });
     const isOwner = row !== null && row.ownerId === viewerId;
-    if (!row || (row.visibility === DbVisibility.PRIVATE && !isOwner)) {
-      throw notFound();
-    }
-    const { score, ownerId: _ownerId, owner, ...summary } = row;
+    const hidden =
+      row?.visibility === DbVisibility.PRIVATE || row?.deletedAt != null;
+    if (!row || (hidden && !isOwner)) throw notFound();
+    const { score, ownerId: _ownerId, owner, deletedAt, ...summary } = row;
     return {
       ...toSummary(summary),
       score,
       isOwner,
       ownerUsername: owner.username,
+      deletedAt: deletedAt?.toISOString() ?? null,
     };
   }
 
@@ -170,7 +179,7 @@ export class TabsService {
     changes: UpdateTabInput,
   ): Promise<CloudTabSummary> {
     const tab = await this.prisma.tab.findFirst({
-      where: { id, ownerId },
+      where: { id, ownerId, deletedAt: null },
       select: { title: true, artist: true, score: true, revision: true },
     });
     if (!tab) throw notFound();
@@ -195,7 +204,7 @@ export class TabsService {
     // Only if the score didn't change since it was read above. Otherwise a
     // save that came in between would be lost.
     const { count } = await this.prisma.tab.updateMany({
-      where: { id, revision: tab.revision },
+      where: { id, revision: tab.revision, deletedAt: null },
       data,
     });
     if (count === 0) throw conflict(tab.revision);
@@ -218,7 +227,7 @@ export class TabsService {
   ): Promise<SavedScore> {
     // Cheap checks first, before TabUI reads the whole score.
     const tab = await this.prisma.tab.findFirst({
-      where: { id, ownerId },
+      where: { id, ownerId, deletedAt: null },
       select: { revision: true },
     });
     if (!tab) throw notFound();
@@ -229,12 +238,12 @@ export class TabsService {
     // The revision is checked again: another save may have finished while
     // TabUI was reading this one.
     const { count } = await this.prisma.tab.updateMany({
-      where: { id, revision },
+      where: { id, revision, deletedAt: null },
       data: { ...checked, revision: { increment: 1 }, updatedAt },
     });
     if (count === 0) {
-      const current = await this.prisma.tab.findUnique({
-        where: { id },
+      const current = await this.prisma.tab.findFirst({
+        where: { id, deletedAt: null },
         select: { revision: true },
       });
       if (!current) throw notFound();
@@ -253,7 +262,7 @@ export class TabsService {
     // writing them.
     await this.prisma.$transaction(async (tx) => {
       const all = await tx.tab.findMany({
-        where: { ownerId },
+        where: { ownerId, deletedAt: null },
         select: { id: true, position: true },
         orderBy: { position: "asc" },
       });
@@ -283,11 +292,78 @@ export class TabsService {
     });
   }
 
-  /** Deletes a tab for good. */
-  async delete(id: string, ownerId: string): Promise<void> {
-    const { count } = await this.prisma.tab.deleteMany({
-      where: { id, ownerId },
+  /** Moves a tab to the trash. */
+  async trash(id: string, ownerId: string): Promise<void> {
+    const { count } = await this.prisma.tab.updateMany({
+      where: { id, ownerId, deletedAt: null },
+      data: { deletedAt: new Date() },
     });
     if (count === 0) throw notFound();
+  }
+
+  /** The owner's tabs in the trash, the most recently deleted first. */
+  async listTrash(ownerId: string): Promise<TrashedCloudTab[]> {
+    const rows = await this.prisma.tab.findMany({
+      where: { ownerId, deletedAt: { not: null } },
+      select: { ...SUMMARY_FIELDS, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    });
+    return rows.map(({ deletedAt, ...row }) => {
+      // Can't happen: only tabs in the trash were asked for. But Prisma's
+      // types don't know that, and if it ever did happen, this says where.
+      if (!deletedAt) throw new Error(`Tab ${row.id} has no deletedAt.`);
+      return { ...toSummary(row), deletedAt: deletedAt.toISOString() };
+    });
+  }
+
+  /**
+   * Takes a tab out of the trash. It keeps its old place in the custom
+   * order and its visibility.
+   */
+  async restore(id: string, ownerId: string): Promise<CloudTabSummary> {
+    const { count } = await this.prisma.tab.updateMany({
+      where: { id, ownerId, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+    if (count === 0) throw notFound();
+    const row = await this.prisma.tab.findUniqueOrThrow({
+      where: { id },
+      select: SUMMARY_FIELDS,
+    });
+    return toSummary(row);
+  }
+
+  /** Takes every tab out of the owner's trash, each back to its old place. */
+  async restoreAll(ownerId: string): Promise<void> {
+    await this.prisma.tab.updateMany({
+      where: { ownerId, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+  }
+
+  /** Deletes a tab in the trash for good. Tabs not in the trash are kept. */
+  async deleteForever(id: string, ownerId: string): Promise<void> {
+    const { count } = await this.prisma.tab.deleteMany({
+      where: { id, ownerId, deletedAt: { not: null } },
+    });
+    if (count === 0) throw notFound();
+  }
+
+  /** Deletes every tab in the owner's trash for good. */
+  async emptyTrash(ownerId: string): Promise<void> {
+    await this.prisma.tab.deleteMany({
+      where: { ownerId, deletedAt: { not: null } },
+    });
+  }
+
+  /**
+   * Deletes, for every user, the tabs that have been in the trash for more
+   * than TRASH_DAYS. Returns how many.
+   */
+  async purgeTrash(): Promise<number> {
+    const { count } = await this.prisma.tab.deleteMany({
+      where: { deletedAt: { lt: new Date(Date.now() - TRASH_DAYS * DAY_MS) } },
+    });
+    return count;
   }
 }

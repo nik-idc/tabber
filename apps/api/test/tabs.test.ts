@@ -1,5 +1,9 @@
 import { Score, serializeScore } from "@atikincode/tabui";
-import { MAX_SCORE_BYTES, type CloudTab } from "@tabber/shared/tabs";
+import {
+  MAX_SCORE_BYTES,
+  type CloudTab,
+  type TrashedCloudTab,
+} from "@tabber/shared/tabs";
 import { gzipSync } from "node:zlib";
 import {
   afterAll,
@@ -9,6 +13,7 @@ import {
   expect,
   test,
 } from "vitest";
+import { TabsService } from "../src/tabs/tabs.service.js";
 import {
   createAccount,
   logIn,
@@ -81,6 +86,11 @@ test("every route but opening a tab needs a login", async () => {
     [`/tabs/${id}/score`, sendJson("PUT", { score: {}, revision: 0 })],
     [`/tabs/${id}/move`, sendJson("POST", { toIndex: 0 })],
     [`/tabs/${id}`, { method: "DELETE" }],
+    ["/tabs/trash", {}],
+    ["/tabs/trash", { method: "DELETE" }],
+    ["/tabs/trash/restore", { method: "POST" }],
+    [`/tabs/${id}/restore`, { method: "POST" }],
+    [`/tabs/${id}/forever`, { method: "DELETE" }],
   ];
   for (const [path, init] of requests) {
     expect((await api.fetch(path, init)).status).toBe(401);
@@ -293,11 +303,149 @@ test("moves a tab within your own order", async () => {
   expect(await titles(nik)).toEqual(["B", "C", "A"]);
 });
 
-test("deletes a tab", async () => {
-  const { id } = await createTab(nik);
-  const remove = () =>
-    api.fetch(`/tabs/${id}`, { method: "DELETE", headers: { Cookie: nik } });
-  expect((await remove()).status).toBe(204);
-  expect((await get(`/tabs/${id}`, nik)).status).toBe(404);
-  expect((await remove()).status).toBe(404);
+describe("trash", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  /** Sends a request without a body, logged in as `cookie`. */
+  function send(method: string, path: string, cookie: string) {
+    return api.fetch(path, { method, headers: { Cookie: cookie } });
+  }
+
+  async function trashTitles(cookie: string) {
+    const response = await get("/tabs/trash", cookie);
+    return ((await response.json()) as TrashedCloudTab[]).map((t) => t.title);
+  }
+
+  test("deleting moves a tab to the trash", async () => {
+    await createTab(nik, "Kept");
+    const { id } = await createTab(nik, "Deleted");
+    expect((await send("DELETE", `/tabs/${id}`, nik)).status).toBe(204);
+
+    expect(await titles(nik)).toEqual(["Kept"]);
+    const trash = (await (
+      await get("/tabs/trash", nik)
+    ).json()) as TrashedCloudTab[];
+    expect(trash).toMatchObject([{ id, title: "Deleted" }]);
+    expect(Date.parse(trash[0].deletedAt)).toBeGreaterThan(Date.now() - DAY);
+
+    // The owner can still open it, to see that it's in the trash.
+    const tab = (await (await get(`/tabs/${id}`, nik)).json()) as CloudTab;
+    expect(tab.deletedAt).toBe(trash[0].deletedAt);
+    // It's in the trash already.
+    expect((await send("DELETE", `/tabs/${id}`, nik)).status).toBe(404);
+  });
+
+  test("a tab in the trash is gone for everyone else, even a shared one", async () => {
+    const { id } = await createTab(nik);
+    await api.fetch(
+      `/tabs/${id}`,
+      sendJson("PATCH", { visibility: "public" }, nik),
+    );
+    await send("DELETE", `/tabs/${id}`, nik);
+    expect((await get(`/tabs/${id}`, ana)).status).toBe(404);
+    expect((await get(`/tabs/${id}`)).status).toBe(404);
+    expect((await send("POST", `/tabs/${id}/restore`, ana)).status).toBe(404);
+    expect((await send("DELETE", `/tabs/${id}/forever`, ana)).status).toBe(404);
+    expect(await trashTitles(ana)).toEqual([]);
+  });
+
+  test("a tab in the trash can't be changed", async () => {
+    const { id } = await createTab(nik);
+    await send("DELETE", `/tabs/${id}`, nik);
+    const changes: [string, RequestInit][] = [
+      [`/tabs/${id}`, sendJson("PATCH", { title: "New" }, nik)],
+      [
+        `/tabs/${id}/score`,
+        sendJson("PUT", { score: scoreFor("New"), revision: 0 }, nik),
+      ],
+      [`/tabs/${id}/move`, sendJson("POST", { toIndex: 0 }, nik)],
+    ];
+    for (const [path, init] of changes) {
+      expect((await api.fetch(path, init)).status).toBe(404);
+    }
+  });
+
+  test("a restored tab keeps its place and its visibility", async () => {
+    await createTab(nik, "C");
+    const b = await createTab(nik, "B");
+    await createTab(nik, "A");
+    await api.fetch(
+      `/tabs/${b.id}`,
+      sendJson("PATCH", { visibility: "unlisted" }, nik),
+    );
+    await send("DELETE", `/tabs/${b.id}`, nik);
+    expect(await titles(nik)).toEqual(["A", "C"]);
+
+    const response = await send("POST", `/tabs/${b.id}/restore`, nik);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      title: "B",
+      visibility: "unlisted",
+    });
+    expect(await titles(nik)).toEqual(["A", "B", "C"]);
+    expect(await trashTitles(nik)).toEqual([]);
+    // It's not in the trash anymore.
+    expect((await send("POST", `/tabs/${b.id}/restore`, nik)).status).toBe(404);
+  });
+
+  test("only tabs in the trash can be deleted forever", async () => {
+    const { id } = await createTab(nik);
+    expect((await send("DELETE", `/tabs/${id}/forever`, nik)).status).toBe(404);
+    expect(await titles(nik)).toHaveLength(1);
+
+    await send("DELETE", `/tabs/${id}`, nik);
+    expect((await send("DELETE", `/tabs/${id}/forever`, nik)).status).toBe(204);
+    expect(await trashTitles(nik)).toEqual([]);
+    expect((await get(`/tabs/${id}`, nik)).status).toBe(404);
+  });
+
+  test("emptying the trash deletes only your tabs in the trash", async () => {
+    await createTab(nik, "Kept");
+    for (const title of ["Old 1", "Old 2"]) {
+      const { id } = await createTab(nik, title);
+      await send("DELETE", `/tabs/${id}`, nik);
+    }
+    const anas = await createTab(ana, "Ana's");
+    await send("DELETE", `/tabs/${anas.id}`, ana);
+
+    expect((await send("DELETE", "/tabs/trash", nik)).status).toBe(204);
+    expect(await trashTitles(nik)).toEqual([]);
+    expect(await titles(nik)).toEqual(["Kept"]);
+    expect(await trashTitles(ana)).toEqual(["Ana's"]);
+  });
+
+  test("restoring all takes only your tabs out of the trash", async () => {
+    await createTab(nik, "C");
+    const b = await createTab(nik, "B");
+    const a = await createTab(nik, "A");
+    for (const { id } of [a, b]) await send("DELETE", `/tabs/${id}`, nik);
+    const anas = await createTab(ana, "Ana's");
+    await send("DELETE", `/tabs/${anas.id}`, ana);
+
+    expect((await send("POST", "/tabs/trash/restore", nik)).status).toBe(204);
+    expect(await titles(nik)).toEqual(["A", "B", "C"]);
+    expect(await trashTitles(nik)).toEqual([]);
+    expect(await trashTitles(ana)).toEqual(["Ana's"]);
+  });
+
+  test("tabs are deleted forever after 30 days in the trash", async () => {
+    const old = await createTab(nik, "Old");
+    const recent = await createTab(nik, "Recent");
+    await createTab(nik, "Not deleted");
+    // Moved to the trash 31 and 29 days ago.
+    for (const [{ id }, days] of [
+      [old, 31],
+      [recent, 29],
+    ] as const) {
+      await send("DELETE", `/tabs/${id}`, nik);
+      await api.prisma.tab.update({
+        where: { id },
+        data: { deletedAt: new Date(Date.now() - days * DAY) },
+      });
+    }
+
+    expect(await api.app.get(TabsService).purgeTrash()).toBe(1);
+    expect(await trashTitles(nik)).toEqual(["Recent"]);
+    expect(await titles(nik)).toEqual(["Not deleted"]);
+  });
 });

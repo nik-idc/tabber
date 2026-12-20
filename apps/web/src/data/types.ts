@@ -35,12 +35,23 @@ type TabSummaryFields = {
 export type TabSummary = TabSummaryFields &
   ({ storage: "local" } | { storage: "cloud"; visibility: Visibility });
 
+/** A tab in the trash. */
+export type TrashedTab = TabSummary & {
+  /** When it was moved to the trash. ISO date and time. */
+  deletedAt: string;
+};
+
 /** A tab opened in the editor. */
 export type OpenedTab = {
   id: string;
   score: SerializedScoreV1;
   /** False for other people's tabs, which open read-only. */
   canEdit: boolean;
+  /**
+   * When the tab was moved to the trash (ISO date and time), or null. Only
+   * its owner can open a tab in the trash.
+   */
+  deletedAt: string | null;
 } & (
   | { storage: "local" }
   | {
@@ -58,3 +69,10 @@ export type TabChanges = Partial<Pick<TabSummaryFields, "title" | "artist">>;
 /** The ways a tab list can be sorted. */
 export const TAB_SORTS = ["custom", "edited", "title", "artist"] as const;
 export type TabSort = (typeof TAB_SORTS)[number];
+
+/**
+ * The ways the trash can be sorted: by when the tabs were deleted (newest
+ * first), or by title. Tabs in the trash have no custom order.
+ */
+export const TRASH_SORTS = ["deleted", "title"] as const;
+export type TrashSort = (typeof TRASH_SORTS)[number];
