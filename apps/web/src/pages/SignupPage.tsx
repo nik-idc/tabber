@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Link,
   redirect,
@@ -7,7 +8,7 @@ import {
 import { AuthForm } from "../components/AuthForm";
 import { AuthNotice } from "../components/AuthNotice";
 import { TextField } from "../components/TextField";
-import { getCurrentUser, signUp } from "../data/account";
+import { getCurrentUser, isUsernameAvailable, signUp } from "../data/account";
 import { ApiError } from "../data/api";
 import { signupSchema } from "@tabber/shared/auth";
 
@@ -39,8 +40,45 @@ export async function signupAction({ request }: ActionFunctionArgs) {
   return { sent: true as const, email };
 }
 
+/** How long typing must pause before the username is checked. */
+const CHECK_DELAY_MS = 300;
+
+/**
+ * Asks the API whether a username is free, once typing pauses. Only names
+ * that pass the rules are checked; the field shows the rules' own errors.
+ * Undefined while there's no answer for the current name.
+ */
+function useUsernameAvailability(input: string): boolean | undefined {
+  const parsed = signupSchema.shape.username.safeParse(input);
+  // The name as the API stores it: trimmed and lowercase.
+  const name = parsed.success ? parsed.data : null;
+  const [answer, setAnswer] = useState<{ name: string; available: boolean }>();
+
+  useEffect(() => {
+    if (!name) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      isUsernameAvailable(name, controller.signal)
+        .then((available) => {
+          if (available !== null) setAnswer({ name, available });
+        })
+        // Cancelled because the name changed: nothing to do.
+        .catch(() => {});
+    }, CHECK_DELAY_MS);
+    // Runs when the name changes again: a newer check replaces this one.
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [name]);
+
+  return answer && answer.name === name ? answer.available : undefined;
+}
+
 export function SignupPage() {
   const result = useActionData<typeof signupAction>();
+  const [username, setUsername] = useState("");
+  const isAvailable = useUsernameAvailability(username);
 
   // `sent` tells TypeScript which of the two results this is.
   if (result?.sent) {
@@ -90,6 +128,12 @@ export function SignupPage() {
         name="username"
         hint="3 to 30 letters, digits, - and _. Shown on your profile."
         error={fieldErrors.username}
+        liveError={
+          isAvailable === false ? "This username is taken." : undefined
+        }
+        success={isAvailable ? "Available." : undefined}
+        live
+        onChange={(event) => setUsername(event.target.value)}
         schema={signupSchema.shape.username}
         autoComplete="username"
         required

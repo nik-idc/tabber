@@ -60,6 +60,7 @@ export type OpenedTab = {
       /** The revision this score is. Saves continue from it. */
       revision: number;
       ownerUsername: string;
+      ownerAvatarUrl: string | null;
     }
 );
 

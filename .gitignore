@@ -11,6 +11,11 @@ apps/api/src/generated/
 # Emails the API saved instead of sending them (see apps/api/src/mail).
 apps/api/.mail/
 apps/api/.mail-e2e/
+# Uploaded files, like profile pictures, in development and tests (see
+# apps/api/src/storage).
+apps/api/.storage/
+apps/api/.storage-test/
+apps/api/.storage-e2e/
 *.log
 .DS_Store
 

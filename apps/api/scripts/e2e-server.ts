@@ -14,6 +14,9 @@ emptyDatabase(databaseUrl);
 // The tests read the emails from this folder (apps/web/e2e/mail.ts).
 const mailDir = ".mail-e2e";
 rmSync(mailDir, { recursive: true, force: true });
+// Uploaded files, like profile pictures.
+const storageDir = ".storage-e2e";
+rmSync(storageDir, { recursive: true, force: true });
 
 const server = spawn(process.execPath, ["dist/main.js"], {
   env: {
@@ -23,6 +26,7 @@ const server = spawn(process.execPath, ["dist/main.js"], {
     AUTH_RATE_LIMIT: "1000",
     MAIL_TRANSPORT: "file",
     MAIL_DIR: mailDir,
+    STORAGE_DIR: storageDir,
   },
   stdio: "inherit",
 });

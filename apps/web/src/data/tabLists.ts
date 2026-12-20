@@ -9,20 +9,26 @@ type ListedTab = Pick<
   "title" | "artist" | "position" | "updatedAt"
 >;
 
-/** How each sort orders two tabs. Negative means `a` comes first. */
-export const compareBy: Record<
-  TabSort,
-  (a: ListedTab, b: ListedTab) => number
-> = {
-  custom: (a, b) => a.position - b.position,
-  edited: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
-  title: (a, b) => a.title.localeCompare(b.title),
+type Named = Pick<ListedTab, "title" | "artist">;
+
+/**
+ * How each sort orders two tabs. Negative means `a` comes first. Each one
+ * asks only for the fields it reads, so lists without a custom order, like a
+ * profile's, can use the others. `satisfies` still checks that every sort
+ * is there.
+ */
+export const compareBy = {
+  custom: (a: Pick<ListedTab, "position">, b: Pick<ListedTab, "position">) =>
+    a.position - b.position,
+  edited: (a: Pick<ListedTab, "updatedAt">, b: Pick<ListedTab, "updatedAt">) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  title: (a: Named, b: Named) => a.title.localeCompare(b.title),
   // Tabs without an artist go last. Same artist: by title.
-  artist: (a, b) =>
+  artist: (a: Named, b: Named) =>
     Number(a.artist === "") - Number(b.artist === "") ||
     a.artist.localeCompare(b.artist) ||
     a.title.localeCompare(b.title),
-};
+} satisfies Record<TabSort, (a: ListedTab, b: ListedTab) => number>;
 
 /** How each trash sort orders two tabs. Negative means `a` comes first. */
 export const compareTrashBy: Record<

@@ -11,8 +11,8 @@ const LABELS: Record<Visibility, string> = {
 /** Said by screen readers and shown on hover. */
 const DESCRIPTIONS: Record<Visibility, string> = {
   private: "Only you can open this tab.",
-  unlisted: "Anyone with the link can view this tab.",
-  public: "Anyone can view this tab.",
+  unlisted: "Anyone with the link can view this tab. It isn't on your profile.",
+  public: "Anyone can view this tab. It's listed on your profile.",
 };
 
 /** How long "Copied" shows after copying the link. */

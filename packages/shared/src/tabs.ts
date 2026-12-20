@@ -12,8 +12,8 @@ export const MAX_TAB_TEXT_LENGTH = 200;
  * Who can open a tab.
  * - private: only its owner.
  * - unlisted: anyone with the link.
- * - public: anyone with the link too, for now. Later it's also listed on the
- *   owner's profile and in search.
+ * - public: anyone with the link too, and listed on the owner's profile.
+ *   Later also in search.
  */
 export const VISIBILITIES = ["private", "unlisted", "public"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
@@ -50,6 +50,8 @@ export interface CloudTab extends CloudTabSummary {
   /** Whether the logged-in user owns the tab and may change it. */
   isOwner: boolean;
   ownerUsername: string;
+  /** The owner's profile picture, or null. */
+  ownerAvatarUrl: string | null;
   /**
    * When the tab was moved to the trash (ISO date and time), or null. Only
    * its owner can open a tab in the trash; for anyone else it's gone.

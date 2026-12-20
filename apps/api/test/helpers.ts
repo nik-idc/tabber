@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import type { INestApplication } from "@nestjs/common";
 import type { Server } from "node:http";
@@ -7,6 +8,8 @@ import type { Mail } from "../src/mail/mail.js";
 import { MailTransport } from "../src/mail/mail.js";
 import type { MemoryTransport } from "../src/mail/memory-transport.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
+import type { DiskStorage } from "../src/storage/disk-storage.js";
+import { FileStorage } from "../src/storage/file-storage.js";
 
 export const NIK = {
   username: "nik",
@@ -22,7 +25,9 @@ export interface TestApp {
   fetch(path: string, init?: RequestInit): Promise<Response>;
   /** Emails the app sent, oldest first. */
   mail: Mail[];
-  /** Empties every table and the list of sent emails. */
+  /** Where uploaded files are kept. */
+  files: DiskStorage;
+  /** Empties every table, the list of sent emails, and the files folder. */
   reset(): Promise<void>;
 }
 
@@ -34,17 +39,21 @@ export async function startTestApp(): Promise<TestApp> {
   const prisma = app.get(PrismaService);
   // MAIL_TRANSPORT is "memory" in the tests (vitest.config.ts).
   const mail = (app.get(MailTransport) as MemoryTransport).sent;
+  // STORAGE_DIR is a test folder (vitest.config.ts).
+  const files = app.get(FileStorage) as DiskStorage;
 
   return {
     app,
     prisma,
     fetch: (path, init) => fetch(`http://localhost:${port}/api${path}`, init),
     mail,
+    files,
     reset: async () => {
       assertTestDatabase(process.env.DATABASE_URL ?? "");
       // CASCADE also empties the tables that point to users.
       await prisma.$executeRaw`TRUNCATE users CASCADE`;
       mail.length = 0;
+      await rm(files.folder, { recursive: true, force: true });
     },
   };
 }

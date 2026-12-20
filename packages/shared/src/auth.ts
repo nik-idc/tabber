@@ -3,6 +3,9 @@
 // Only each field's first problem is shown, so the order of checks matters.
 
 import { z } from "zod";
+// The package can import itself by name (through `exports`), unlike between
+// files directly (see tsconfig.json).
+import { MAX_DISPLAY_NAME_LENGTH } from "@tabber/shared/users";
 
 /**
  * Names that could pass for Tabber's staff. Profile URLs start with `/u/`, so
@@ -76,3 +79,21 @@ export type ForgotPasswordInput = z.output<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z.object({ token, password });
 export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;
+
+// Optional: an empty name removes it (null). Control characters, like line
+// breaks, are refused.
+export const updateAccountSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .max(
+      MAX_DISPLAY_NAME_LENGTH,
+      `Use at most ${MAX_DISPLAY_NAME_LENGTH} characters.`,
+    )
+    .regex(/^\P{Cc}*$/u, "Use only letters, digits, and symbols.")
+    .transform((name) => name || null),
+});
+export type UpdateAccountInput = z.output<typeof updateAccountSchema>;
+
+/** Checks one username with the sign-up rules. */
+export const usernameSchema = username;

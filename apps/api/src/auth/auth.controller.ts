@@ -9,8 +9,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
+import type { Account } from "@tabber/shared/users";
 import type { Request, Response } from "express";
-import type { AuthUser } from "./auth-user.js";
+import { FileStorage } from "../storage/file-storage.js";
+import { toAccount, type AuthUser } from "./auth-user.js";
 import { AuthGuard } from "./auth.guard.js";
 import {
   forgotPasswordSchema,
@@ -45,6 +47,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
+    private readonly files: FileStorage,
   ) {}
 
   /** Doesn't log in: that happens after the email is confirmed. */
@@ -65,10 +68,10 @@ export class AuthController {
   async login(
     @Body({ schema: loginSchema }) body: LoginInput,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<AuthUser> {
+  ): Promise<Account> {
     const user = await this.auth.login(body);
     await this.startSession(user.id, response);
-    return user;
+    return toAccount(user, this.files);
   }
 
   /** Always succeeds, even without a session. */
@@ -107,16 +110,16 @@ export class AuthController {
   async resetPassword(
     @Body({ schema: resetPasswordSchema }) body: ResetPasswordInput,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<AuthUser> {
+  ): Promise<Account> {
     const user = await this.auth.resetPassword(body);
     await this.startSession(user.id, response);
-    return user;
+    return toAccount(user, this.files);
   }
 
   @Get("me")
   @UseGuards(AuthGuard)
-  me(@CurrentUser() user: AuthUser): AuthUser {
-    return user;
+  me(@CurrentUser() user: AuthUser): Account {
+    return toAccount(user, this.files);
   }
 
   private async startSession(userId: string, response: Response) {

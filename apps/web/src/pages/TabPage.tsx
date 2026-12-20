@@ -22,6 +22,7 @@ import {
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
+import { Avatar } from "../components/Avatar";
 import { Confirm } from "../components/Confirm";
 import { TabEditor } from "../components/TabEditor";
 import { VisibilityPicker } from "../components/VisibilityPicker";
@@ -65,19 +66,25 @@ export async function loader({ params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
+  const intent = form.get("intent");
   const id = params["tabId"] ?? "";
-  if (form.get("intent") === "move-to-account") {
-    try {
-      await moveToAccount(id);
-    } catch (error) {
-      // For example, the tab is too big for the server.
-      if (!(error instanceof ApiError)) throw error;
-      return { error: error.message };
-    }
-    return null;
+
+  switch (intent) {
+    case "move-to-account":
+      try {
+        await moveToAccount(id);
+      } catch (error) {
+        // For example, the tab is too big for the server.
+        if (!(error instanceof ApiError)) throw error;
+        return { error: error.message };
+      }
+      break;
+    case "restore":
+      await restoreTab(form.get("storage") === "cloud" ? "cloud" : "local", id);
+      break;
+    default:
+      throw new Error(`Unknown intent: ${String(intent)}`);
   }
-  const storage = form.get("storage") === "cloud" ? "cloud" : "local";
-  await restoreTab(storage, id);
   return null;
 }
 
@@ -192,9 +199,24 @@ function ReadOnlyTab({ tab, score }: TabProps) {
     <TabLayout
       editor={<TabEditor score={score} readOnly />}
       status={
-        <p className="text-muted">
+        <p className="flex flex-wrap items-center gap-x-1 text-muted">
           View only
-          {tab.storage === "cloud" && <> · Shared by {tab.ownerUsername}</>}
+          {tab.storage === "cloud" && (
+            <>
+              {" · Shared by "}
+              <Link
+                to={`/u/${tab.ownerUsername}`}
+                className="inline-flex items-center gap-1.5 text-fg hover:underline"
+              >
+                <Avatar
+                  src={tab.ownerAvatarUrl}
+                  shape="round"
+                  className="size-5"
+                />
+                {tab.ownerUsername}
+              </Link>
+            </>
+          )}
         </p>
       }
     />

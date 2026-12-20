@@ -38,7 +38,7 @@ test("sign up, confirm the email, log out, and log back in", async ({
   await expect(password).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/me$/);
-  await expect(accountButton(page, user.username)).toHaveText(user.username[0]);
+  await expect(accountButton(page, user.username)).toBeVisible();
 
   // The session cookie keeps you logged in.
   await page.reload();
