@@ -60,6 +60,26 @@ export async function openTab(id: string): Promise<OpenedTab | undefined> {
 }
 
 /**
+ * A tab's summary and score, or undefined if it doesn't exist. For moving
+ * the tab into the account.
+ */
+export async function getTabAndScore(
+  id: string,
+): Promise<{ tab: TabSummary; score: SerializedScoreV1 } | undefined> {
+  const db = await openDb();
+  const transaction = db.transaction([TABS_STORE, SCORES_STORE]);
+  const [tab, score] = await Promise.all([
+    requestToPromise<LocalTab | undefined>(
+      transaction.objectStore(TABS_STORE).get(id),
+    ),
+    requestToPromise<SerializedScoreV1 | undefined>(
+      transaction.objectStore(SCORES_STORE).get(id),
+    ),
+  ]);
+  return tab && score ? { tab: withStorage(tab), score } : undefined;
+}
+
+/**
  * Reads every tab record, and deletes the ones whose time in the trash is
  * up. The browser has no server to do it on a timer, so it happens whenever
  * a list is read. Returns the tabs that are left.

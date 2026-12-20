@@ -120,6 +120,49 @@ describe("creating and listing", () => {
     expect(tab.title).toBe("Untitled tab");
   });
 
+  test("a tab moved from the browser keeps its id and dates", async () => {
+    const id = crypto.randomUUID();
+    const createdAt = "2026-01-02T03:04:05.000Z";
+    const updatedAt = "2026-02-03T04:05:06.000Z";
+    const body = { score: scoreFor("Moved"), id, createdAt, updatedAt };
+    const response = await api.fetch("/tabs", sendJson("POST", body, nik));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ id, createdAt, updatedAt });
+    expect((await get(`/tabs/${id}`, nik)).status).toBe(200);
+
+    // The id is taken now, for anyone.
+    for (const cookie of [nik, ana]) {
+      const again = await api.fetch("/tabs", sendJson("POST", body, cookie));
+      expect(again.status).toBe(409);
+    }
+    expect(await titles(ana)).toEqual([]);
+  });
+
+  test("dates in the future become now", async () => {
+    const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const response = await api.fetch(
+      "/tabs",
+      sendJson(
+        "POST",
+        { score: scoreFor("Song"), createdAt: future, updatedAt: future },
+        nik,
+      ),
+    );
+    const tab = (await response.json()) as CloudTab;
+    expect(Date.parse(tab.createdAt)).toBeLessThanOrEqual(Date.now());
+    expect(Date.parse(tab.updatedAt)).toBeLessThanOrEqual(Date.now());
+  });
+
+  test("refuses an id that isn't a UUID and dates that aren't dates", async () => {
+    for (const extra of [{ id: "my-id" }, { createdAt: "yesterday" }]) {
+      const response = await api.fetch(
+        "/tabs",
+        sendJson("POST", { score: scoreFor("Song"), ...extra }, nik),
+      );
+      expect(response.status).toBe(400);
+    }
+  });
+
   test("refuses a score that TabUI can't read", async () => {
     const response = await api.fetch(
       "/tabs",

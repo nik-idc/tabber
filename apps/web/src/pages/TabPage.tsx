@@ -6,24 +6,37 @@
 // each part.
 
 import { deserializeScore, type Score } from "@atikincode/tabui";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   Form,
   Link,
   data,
   isRouteErrorResponse,
+  useFetcher,
   useLoaderData,
   useNavigation,
   useRouteError,
+  useRouteLoaderData,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
+import { Confirm } from "../components/Confirm";
 import { TabEditor } from "../components/TabEditor";
 import { VisibilityPicker } from "../components/VisibilityPicker";
-import { openTab, restoreTab, scoreSaver, type OpenedTab } from "../data/tabs";
+import { ApiError } from "../data/api";
+import {
+  moveToAccount,
+  openTab,
+  restoreTab,
+  scoreSaver,
+  type OpenedTab,
+} from "../data/tabs";
 import { downloadTabFile } from "../files/tabFiles";
 import { useAutosave, type SaveStatus } from "../hooks/useAutosave";
+import type { rootLoader } from "../layouts/RootLayout";
+import { cn } from "../utils/cn";
 import { deletionText } from "../utils/trash";
 
 const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
@@ -46,11 +59,25 @@ export async function loader({ params }: LoaderFunctionArgs) {
   return { tab, score: deserializeScore(tab.score) };
 }
 
-/** The page's only form: Restore, on a tab in the trash. */
+/**
+ * The page's forms: Restore, on a tab in the trash, and Move to account, on
+ * a tab in this browser.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
+  const id = params["tabId"] ?? "";
+  if (form.get("intent") === "move-to-account") {
+    try {
+      await moveToAccount(id);
+    } catch (error) {
+      // For example, the tab is too big for the server.
+      if (!(error instanceof ApiError)) throw error;
+      return { error: error.message };
+    }
+    return null;
+  }
   const storage = form.get("storage") === "cloud" ? "cloud" : "local";
-  await restoreTab(storage, params["tabId"] ?? "");
+  await restoreTab(storage, id);
   return null;
 }
 
@@ -75,11 +102,13 @@ export function Component() {
   if (tab.deletedAt) {
     return <TrashedTab key={tab.id} tab={tab} score={score} />;
   }
-  // `key`: a different tab starts fresh, with its own saver and status.
+  // `key`: a different tab starts fresh, with its own saver and status. So
+  // does a tab moved into the account: same id, but it saves to the server.
+  const key = `${tab.storage}:${tab.id}`;
   return tab.canEdit ? (
-    <EditableTab key={tab.id} tab={tab} score={score} />
+    <EditableTab key={key} tab={tab} score={score} />
   ) : (
-    <ReadOnlyTab key={tab.id} tab={tab} score={score} />
+    <ReadOnlyTab key={key} tab={tab} score={score} />
   );
 }
 
@@ -92,6 +121,9 @@ function EditableTab({ tab, score }: TabProps) {
   // it on the first render only.
   const [save] = useState(() => scoreSaver(tab));
   const { status, error, onEdit } = useAutosave(save, score);
+  const isLoggedIn = Boolean(
+    useRouteLoaderData<typeof rootLoader>("root")?.user,
+  );
 
   return (
     <TabLayout
@@ -127,6 +159,11 @@ function EditableTab({ tab, score }: TabProps) {
         <>
           {tab.storage === "cloud" && (
             <VisibilityPicker tabId={tab.id} initial={tab.visibility} />
+          )}
+          {tab.storage === "local" && isLoggedIn && (
+            // Only once every edit is saved in the browser, so the account
+            // gets all of them.
+            <MoveToAccount isReady={status === "saved"} />
           )}
           {/* Exports the score as it is in the editor, saved or not. */}
           <button
@@ -165,6 +202,60 @@ function ReadOnlyTab({ tab, score }: TabProps) {
 }
 
 /**
+ * Moves this browser's tab into the account, after asking. The page then
+ * loads it again, from the account.
+ */
+function MoveToAccount({ isReady }: { isReady: boolean }) {
+  const fetcher = useFetcher<typeof action>();
+  const [isConfirming, setIsConfirming] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const isMoving = fetcher.state !== "idle";
+
+  function cancel() {
+    // flushSync shows the button again right away, so it can take focus.
+    flushSync(() => setIsConfirming(false));
+    buttonRef.current?.focus();
+  }
+
+  if (isConfirming) {
+    return (
+      <Confirm
+        layout="row"
+        message="Move to your account?"
+        detail="It will be saved there instead of in this browser."
+        rowButtonClassName={BUTTON_CLASS}
+        onYes={() => {
+          setIsConfirming(false);
+          void fetcher.submit(
+            { intent: "move-to-account" },
+            { method: "post" },
+          );
+        }}
+        onNo={cancel}
+      />
+    );
+  }
+  return (
+    <>
+      {fetcher.data?.error && (
+        <p role="alert" className="self-center text-danger">
+          Couldn't move it: {fetcher.data.error}
+        </p>
+      )}
+      <button
+        ref={buttonRef}
+        type="button"
+        disabled={!isReady || isMoving}
+        onClick={() => setIsConfirming(true)}
+        className={cn(BUTTON_CLASS, "disabled:opacity-50")}
+      >
+        {isMoving ? "Moving…" : "Move to account"}
+      </button>
+    </>
+  );
+}
+
+/**
  * Your own tab, in the trash. It can be read, but not changed until it's
  * restored. (Anyone else gets "Tab not found".)
  */
@@ -184,6 +275,7 @@ function TrashedTab({ tab, score }: TabProps) {
       }
       actions={
         <Form method="post">
+          <input type="hidden" name="intent" value="restore" />
           <input type="hidden" name="storage" value={tab.storage} />
           <button
             type="submit"

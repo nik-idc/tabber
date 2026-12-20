@@ -59,7 +59,7 @@ export class TabsController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: createTabSchema }) body: CreateTabInput,
   ): Promise<CloudTabSummary> {
-    return this.tabs.create(user.id, body.score);
+    return this.tabs.create(user.id, body);
   }
 
   /** The logged-in user's tabs in the trash, without scores. */

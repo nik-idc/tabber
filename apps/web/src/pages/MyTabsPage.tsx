@@ -6,6 +6,8 @@ import {
   useActionData,
   useFetcher,
   useLoaderData,
+  useRevalidator,
+  useRouteLoaderData,
   useSubmit,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -14,6 +16,7 @@ import { TRASH_FETCHER_KEY } from "../components/TabCard";
 import { TabList } from "../components/TabList";
 import {
   PAGE_BUTTON_CLASS,
+  PRIMARY_BUTTON_CLASS,
   SortSelect,
   StorageLists,
   TabsPageLayout,
@@ -23,7 +26,9 @@ import {
   createTab,
   listTabs,
   listTrash,
+  moveAllToAccount,
   moveTab,
+  moveToAccount,
   restoreTab,
   trashTab,
   updateTab,
@@ -32,7 +37,10 @@ import {
   type TabStorage,
   type TabSummary,
 } from "../data/tabs";
+import { ApiError } from "../data/api";
+import { isMovePromptDone, setMovePromptDone } from "../data/movePrompt";
 import { TAB_FILE_ACCEPT, TabFileError, readTabFile } from "../files/tabFiles";
+import type { rootLoader } from "../layouts/RootLayout";
 import { cn } from "../utils/cn";
 
 const SORT_LABELS: Record<TabSort, string> = {
@@ -95,6 +103,15 @@ export async function myTabsAction({ request }: ActionFunctionArgs) {
     case "restore":
       await restoreTab(storage, id);
       return { outcome: "restored" } as const;
+    case "move-to-account":
+      try {
+        await moveToAccount(id);
+      } catch (error) {
+        // For example, the tab is too big for the server.
+        if (!(error instanceof ApiError)) throw error;
+        return { outcome: "move-error", error: error.message } as const;
+      }
+      break;
     case "import":
       return importTab(storage, form.get("file"));
     default:
@@ -137,6 +154,8 @@ async function importTab(storage: TabStorage, file: FormDataEntryValue | null) {
 export function MyTabsPage() {
   const { local, cloud, cloudError, sort, trashCount } =
     useLoaderData<typeof myTabsLoader>();
+  // The layout's loader data: who's logged in. "root" is its route id.
+  const user = useRouteLoaderData<typeof rootLoader>("root")?.user ?? null;
   // While logged in, new and imported tabs go to the account.
   const newTabStorage: TabStorage = cloud ? "cloud" : "local";
   // What the last import returned, if it didn't open the new tab. Cleared by
@@ -187,15 +206,7 @@ export function MyTabsPage() {
             <Form method="post">
               <input type="hidden" name="intent" value="create" />
               <input type="hidden" name="storage" value={newTabStorage} />
-              <button
-                type="submit"
-                className={cn(
-                  // The invisible border makes it as tall as Import.
-                  "rounded-md border border-transparent bg-accent px-3 py-1.5",
-                  "cursor-pointer font-medium text-page",
-                  "transition-opacity hover:opacity-90",
-                )}
-              >
+              <button type="submit" className={PRIMARY_BUTTON_CLASS}>
                 New tab
               </button>
             </Form>
@@ -231,6 +242,11 @@ export function MyTabsPage() {
         </div>
       )}
 
+      {user && cloud && local.length > 0 && (
+        // `key`: a different account gets its own answer.
+        <MoveAllPrompt key={user.id} userId={user.id} count={local.length} />
+      )}
+
       <StorageLists
         local={local}
         cloud={cloud}
@@ -251,6 +267,85 @@ export function MyTabsPage() {
       />
       <TrashedNotice />
     </TabsPageLayout>
+  );
+}
+
+/**
+ * Offers to move this browser's tabs into the account, once per account in
+ * this browser: after "Move all" or "Not now", it doesn't come back. After a
+ * failed move, it stays, so the rest can be moved with another try.
+ */
+function MoveAllPrompt({ userId, count }: { userId: string; count: number }) {
+  const revalidator = useRevalidator();
+  // Read from localStorage on the first render only.
+  const [isDone, setIsDone] = useState(() => isMovePromptDone(userId));
+  const [progress, setProgress] = useState<{ done: number; total: number }>();
+  const [error, setError] = useState<string>();
+
+  if (isDone) return null;
+
+  function finish() {
+    setMovePromptDone(userId);
+    setIsDone(true);
+  }
+
+  // Not a route action: an action can't show progress while it runs.
+  async function moveAll() {
+    setError(undefined);
+    try {
+      await moveAllToAccount((done, total) => setProgress({ done, total }));
+      finish();
+    } catch (caught) {
+      console.error("Moving the tabs failed:", caught);
+      setError(
+        caught instanceof ApiError ? caught.message : "Something went wrong.",
+      );
+    } finally {
+      setProgress(undefined);
+      // Load the lists again, so they show which tabs moved.
+      await revalidator.revalidate();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border p-4">
+      <p>
+        <strong>
+          You have {count === 1 ? "1 tab" : `${count} tabs`} on this device.
+        </strong>{" "}
+        {count === 1
+          ? "Move it to your account to open it on any device. It'll be saved there instead of in this browser."
+          : "Move them to your account to open them on any device. They'll be saved there instead of in this browser."}
+      </p>
+      {error && (
+        <p role="alert" className="text-danger">
+          Couldn't move every tab: {error} The tabs that weren't moved are still
+          on this device.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          disabled={progress !== undefined}
+          onClick={() => void moveAll()}
+          className={PRIMARY_BUTTON_CLASS}
+        >
+          {error ? "Try again" : "Move all"}
+        </button>
+        <button
+          type="button"
+          disabled={progress !== undefined}
+          onClick={finish}
+          className={cn(PAGE_BUTTON_CLASS, "disabled:opacity-50")}
+        >
+          Not now
+        </button>
+        {/* `role="status"` makes screen readers announce the progress. */}
+        <p role="status" className="text-sm text-muted">
+          {progress && `Moving ${progress.done + 1} of ${progress.total}…`}
+        </p>
+      </div>
+    </div>
   );
 }
 

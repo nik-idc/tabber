@@ -1,8 +1,13 @@
 import { useSortable } from "@dnd-kit/react/sortable";
-import { Link, useFetcher } from "react-router";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Link, useFetcher, useRouteLoaderData } from "react-router";
 import gripIconUrl from "../assets/grip.svg";
 import { DEFAULT_TAB_TITLE, type TabSummary } from "../data/tabs";
+import type { rootLoader } from "../layouts/RootLayout";
+import type { myTabsAction } from "../pages/MyTabsPage";
 import { cn } from "../utils/cn";
+import { Confirm } from "./Confirm";
 import { Icon } from "./Icon";
 import { InlineInput } from "./InlineInput";
 
@@ -39,12 +44,29 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
   // card gets its own, so cards don't interfere with each other.
   const fetcher = useFetcher();
   const trashFetcher = useFetcher({ key: TRASH_FETCHER_KEY });
+  const moveFetcher = useFetcher<typeof myTabsAction>();
+  // Local tabs can be moved into the account while someone is logged in.
+  const isLoggedIn = Boolean(
+    useRouteLoaderData<typeof rootLoader>("root")?.user,
+  );
+  const canMove = isLoggedIn && tab.storage === "local";
+  const [isConfirmingMove, setIsConfirmingMove] = useState(false);
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
+  const isMoving = moveFetcher.state !== "idle";
+  const moveError =
+    moveFetcher.data?.outcome === "move-error" ? moveFetcher.data.error : null;
 
   function update(field: "title" | "artist", value: string) {
     void fetcher.submit(
       { intent: "update", id: tab.id, storage: tab.storage, [field]: value },
       { method: "post" },
     );
+  }
+
+  function cancelMove() {
+    // flushSync shows the button again right away, so it can take focus.
+    flushSync(() => setIsConfirmingMove(false));
+    moveButtonRef.current?.focus();
   }
 
   return (
@@ -56,7 +78,11 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
         isDragging && "z-10 shadow-lg",
       )}
     >
-      <div className="flex flex-col gap-1 p-4">
+      {/*
+        `inert` makes the content unclickable and skipped by the Tab key while
+        the move prompt covers it.
+      */}
+      <div inert={isConfirmingMove} className="flex flex-col gap-1 p-4">
         {/*
           Covers the whole card, so a click anywhere opens the tab. Inputs and
           buttons are `relative`, which puts them on top of the link.
@@ -111,7 +137,27 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
           )}
         </p>
 
+        {moveError && (
+          <p role="alert" className="relative text-xs text-danger">
+            Couldn't move it: {moveError}
+          </p>
+        )}
         <div className="mt-2 flex justify-end">
+          {canMove && (
+            <button
+              ref={moveButtonRef}
+              type="button"
+              disabled={isMoving}
+              onClick={() => setIsConfirmingMove(true)}
+              className={cn(
+                // `mr-auto` pushes Delete to the other side.
+                "relative mr-auto rounded-md px-2 py-1 text-sm",
+                "transition-colors hover:bg-surface-alt disabled:opacity-50",
+              )}
+            >
+              {isMoving ? "Moving…" : "Move to account"}
+            </button>
+          )}
           {/* No "Are you sure?": the tab goes to the trash, and the page
               offers Undo. */}
           <button
@@ -136,6 +182,22 @@ export function TabCard({ tab, index, canReorder }: TabCardProps) {
           </button>
         </div>
       </div>
+
+      {isConfirmingMove && (
+        <Confirm
+          message="Move to your account?"
+          detail="It will be saved there instead of in this browser."
+          onYes={() => {
+            setIsConfirmingMove(false);
+            void moveFetcher.submit(
+              { intent: "move-to-account", id: tab.id },
+              { method: "post" },
+            );
+          }}
+          onNo={cancelMove}
+          className="absolute inset-0 rounded-md bg-inherit p-4"
+        />
+      )}
     </article>
   );
 }
