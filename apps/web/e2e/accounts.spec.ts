@@ -45,7 +45,6 @@ test("sign up, confirm the email, log out, and log back in", async ({
   await expect(accountButton(page, user.username)).toBeVisible();
 
   await logOut(page, user.username);
-  await expect(accountButton(page, user.username)).toBeHidden();
   await expect(
     page.getByRole("banner").getByRole("link", { name: "Log in" }),
   ).toBeVisible();

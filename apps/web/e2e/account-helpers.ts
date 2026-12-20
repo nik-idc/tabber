@@ -19,9 +19,14 @@ export function accountButton(page: Page, username: string) {
     .getByRole("button", { name: `Account: ${username}` });
 }
 
+/**
+ * Waits until the logout has finished. A `page.goto` right after the click
+ * would cancel the request and leave you logged in.
+ */
 export async function logOut(page: Page, username: string) {
   await accountButton(page, username).click();
   await page.getByRole("button", { name: "Log out" }).click();
+  await expect(accountButton(page, username)).toBeHidden();
 }
 
 export type User = ReturnType<typeof newUser>;
