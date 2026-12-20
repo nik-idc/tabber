@@ -1,14 +1,15 @@
-// Accounts, through the API: sign up, log in, log out, who's logged in, and
-// the email links.
+// Accounts, through the API: sign up, log in, log out, who's logged in, the
+// email links, and the user's profile.
+import type {
+  Account,
+  Profile,
+  UsernameAvailability,
+} from "@tabber/shared/users";
 import { ACCOUNTS_ENABLED } from "../config";
-import { apiRequest } from "./api";
+import { ApiError, apiRequest } from "./api";
 
-export interface User {
-  id: string;
-  username: string;
-  email: string;
-  createdAt: string;
-}
+/** The logged-in user. */
+export type User = Account;
 
 /** Sends a POST to the API. Throws ApiError if it fails. */
 function post(path: string, body?: unknown): Promise<Response> {
@@ -71,4 +72,64 @@ export async function resetPassword(input: {
   password: string;
 }): Promise<User> {
   return (await (await post("/auth/reset-password", input)).json()) as User;
+}
+
+/** Sets or removes (empty) the name shown above the username. */
+export async function updateDisplayName(displayName: string): Promise<User> {
+  const response = await apiRequest("PATCH", "/account", {
+    body: { displayName },
+  });
+  return (await response.json()) as User;
+}
+
+/** Uploads a new profile picture, already cropped (see AvatarCropper). */
+export async function uploadAvatar(image: Blob): Promise<User> {
+  const response = await apiRequest("PUT", "/account/avatar", {
+    raw: image,
+  });
+  return (await response.json()) as User;
+}
+
+export async function removeAvatar(): Promise<User> {
+  const response = await apiRequest("DELETE", "/account/avatar");
+  return (await response.json()) as User;
+}
+
+/** Someone's public profile, or undefined if there's no such user. */
+export async function getProfile(
+  username: string,
+): Promise<Profile | undefined> {
+  try {
+    const response = await apiRequest(
+      "GET",
+      `/users/${encodeURIComponent(username)}`,
+    );
+    return (await response.json()) as Profile;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Whether a username is free, for the sign-up form. `signal` cancels the
+ * request when the user types on. Null if the server couldn't tell, such as
+ * when it's offline or too many checks were sent.
+ */
+export async function isUsernameAvailable(
+  username: string,
+  signal: AbortSignal,
+): Promise<boolean | null> {
+  try {
+    const response = await fetch(
+      `/api/usernames/${encodeURIComponent(username)}/availability`,
+      { signal },
+    );
+    if (!response.ok) return null;
+    return ((await response.json()) as UsernameAvailability).available;
+  } catch (error) {
+    // Cancelled: a newer check replaces this one.
+    if (signal.aborted) throw error;
+    return null;
+  }
 }

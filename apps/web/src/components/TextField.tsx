@@ -17,11 +17,20 @@ import { Icon } from "./Icon";
  *   the field or tries to send the form, then updates as they type, so it
  *   goes away as soon as the value is fixed.
  * - `error`, from the API after sending. It shows until the value changes.
+ * - `liveError`, from a check that runs while the user types, like whether a
+ *   username is taken. It shows right away, and keeps the form from sending.
+ *
+ * `success` replaces the hint when there's no error, like "Available.".
+ * `live` makes screen readers read the line under the field whenever it
+ * changes, for fields whose check runs while the user types.
  */
 export function TextField({
   label,
   hint,
   error,
+  liveError,
+  success,
+  live = false,
   schema,
   className,
   type,
@@ -33,6 +42,9 @@ export function TextField({
   hint?: string;
   /** The API's message for this field. */
   error?: string;
+  liveError?: string;
+  success?: string;
+  live?: boolean;
   schema?: ZodType;
 } & ComponentProps<"input">) {
   const isPassword = type === "password";
@@ -48,13 +60,14 @@ export function TextField({
   const schemaError = schema?.safeParse(value).error?.issues[0]?.message;
   const shownError =
     (touched ? schemaError : undefined) ??
+    liveError ??
     (value === sentValue ? error : undefined);
 
   // Tells the browser whether the field is valid, so the form can check all
   // its fields at once before sending (see AuthForm).
   useEffect(() => {
-    inputRef.current?.setCustomValidity(schemaError ?? "");
-  }, [schemaError]);
+    inputRef.current?.setCustomValidity(schemaError ?? liveError ?? "");
+  }, [schemaError, liveError]);
 
   useEffect(() => {
     const input = inputRef.current;
@@ -74,8 +87,9 @@ export function TextField({
   // useId makes an id that's unique on the page, to link the parts together.
   const id = useId();
   const noteId = `${id}-note`;
-  // The line under the field: the error if there is one, else the hint.
-  const note = shownError ?? hint;
+  // The line under the field: the error if there is one, else the success
+  // message or the hint.
+  const note = shownError ?? success ?? hint;
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
@@ -153,9 +167,10 @@ export function TextField({
       */}
       <p
         id={noteId}
+        aria-live={live ? "polite" : undefined}
         className={cn(
           "min-h-4 text-xs",
-          shownError ? "text-danger" : "text-muted",
+          shownError ? "text-danger" : success ? "text-accent" : "text-muted",
         )}
       >
         {note}

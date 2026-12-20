@@ -87,7 +87,7 @@ export function RootLayout() {
             </NavLink>
             {ACCOUNTS_ENABLED &&
               (user ? (
-                <AccountMenu username={user.username} />
+                <AccountMenu user={user} />
               ) : (
                 <NavLink to="/login" className={navLinkClass}>
                   Log in

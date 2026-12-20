@@ -4,7 +4,7 @@ import { CreditsPage } from "./pages/CreditsPage";
 import { MyTabsPage, myTabsAction, myTabsLoader } from "./pages/MyTabsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SearchPage, searchLoader } from "./pages/SearchPage";
-import { SettingsPage } from "./pages/SettingsPage";
+import { SettingsPage, settingsAction } from "./pages/SettingsPage";
 import { TrashPage, trashAction, trashLoader } from "./pages/TrashPage";
 
 /**
@@ -67,6 +67,8 @@ const accountRoutes: RouteObject[] = [
       };
     },
   },
+  // Anyone's public profile.
+  { path: "u/:username", lazy: () => import("./pages/ProfilePage") },
   // No page: the header's "Log out" button posts here.
   { path: "logout", action: logoutAction },
 ];
@@ -100,7 +102,7 @@ export const router = createBrowserRouter(
           lazy: () => import("./pages/TabPage"),
         },
         { path: "search", Component: SearchPage, loader: searchLoader },
-        { path: "settings", Component: SettingsPage },
+        { path: "settings", Component: SettingsPage, action: settingsAction },
         { path: "credits", Component: CreditsPage },
         // The same check as ACCOUNTS_ENABLED (config.ts), written out here on
         // purpose: Vite turns it into `"off" !== "off"` in this file, so the

@@ -26,6 +26,12 @@ model User {
   // Set when the user clicks the link in the confirmation email. Until then
   // they can't log in.
   emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz(3)
+  // Shown on the profile above the username. Optional, and not unique.
+  displayName     String?      @map("display_name")
+  // Where the profile picture is in file storage (see src/storage), such as
+  // "avatars/<user id>/<random>.webp". Null without a picture. Each new
+  // picture gets a new key, so its URL can be cached forever.
+  avatarKey       String?      @map("avatar_key")
   sessions        Session[]
   emailTokens     EmailToken[]
   tabs            Tab[]

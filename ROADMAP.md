@@ -36,14 +36,17 @@ Sign up, and tabs are stored on the server and available on any device.
    browser, listed apart from the account's tabs. After logging in, a
    one-time prompt offers to move them into the account, and each local tab
    gets a "Move to account" button.
-7. **Profiles.** A public page for each user at `/u/:username`. Sign-up
-   checks whether a username is free while you type it.
+7. **Profiles.** A public page for each user at `/u/:username`, with a
+   profile picture, an optional display name, and the user's public tabs.
+   Sign-up checks whether a username is free while you type it.
 8. **Legal pages and account controls.** A privacy page, terms of use with a
    minimum age of 16, and a way to report tabs and request copyright
-   takedowns. Users can delete their account and download all its data. No
+   takedowns, covering profiles (pictures and display names) as well as
+   tabs. Users can delete their account and download all its data. No
    cookie banner: the only cookies are strictly necessary ones.
 9. **Deploy** the API and database to AWS, set up as code. The web app moves
-   there too, so both share one domain.
+   there too, so both share one domain. Profile pictures go to S3 and are
+   served by CloudFront.
 
 ## Phase 2: Discovery
 

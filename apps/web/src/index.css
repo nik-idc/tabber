@@ -40,6 +40,13 @@
     color-scheme: light dark;
     background-color: var(--color-page);
     color: var(--color-fg);
+    /*
+     * Always keeps room for the scrollbar. Otherwise it appears only on
+     * pages taller than the window, which then get narrower, and the header
+     * shifts sideways between pages. Systems with overlay scrollbars (macOS,
+     * phones) need no room, so nothing changes there.
+     */
+    scrollbar-gutter: stable;
   }
 
   html[data-mode="light"] {

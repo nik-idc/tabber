@@ -18,6 +18,7 @@ import {
   Prisma,
 } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { FileStorage } from "../storage/file-storage.js";
 import { ScoreCheckerService } from "./score-checker.service.js";
 import type {
   CreateTabInput,
@@ -121,6 +122,7 @@ export class TabsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly scores: ScoreCheckerService,
+    private readonly files: FileStorage,
   ) {}
 
   /** The owner's tabs, in their custom order. Tabs in the trash are left out. */
@@ -188,7 +190,7 @@ export class TabsService {
         ...SUMMARY_FIELDS,
         score: true,
         ownerId: true,
-        owner: { select: { username: true } },
+        owner: { select: { username: true, avatarKey: true } },
         deletedAt: true,
       },
     });
@@ -202,6 +204,7 @@ export class TabsService {
       score,
       isOwner,
       ownerUsername: owner.username,
+      ownerAvatarUrl: owner.avatarKey && this.files.url(owner.avatarKey),
       deletedAt: deletedAt?.toISOString() ?? null,
     };
   }

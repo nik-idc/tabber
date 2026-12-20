@@ -83,6 +83,7 @@ export async function getTab(id: string): Promise<OpenedTab | undefined> {
     visibility: tab.visibility,
     revision: tab.revision,
     ownerUsername: tab.ownerUsername,
+    ownerAvatarUrl: tab.ownerAvatarUrl,
     deletedAt: tab.deletedAt,
   };
 }

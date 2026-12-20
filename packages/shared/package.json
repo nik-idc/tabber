@@ -5,7 +5,8 @@
   "sideEffects": false,
   "exports": {
     "./auth": "./src/auth.ts",
-    "./tabs": "./src/tabs.ts"
+    "./tabs": "./src/tabs.ts",
+    "./users": "./src/users.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

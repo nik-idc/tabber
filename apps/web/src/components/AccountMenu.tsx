@@ -1,13 +1,20 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
+import type { User } from "../data/account";
 import { cn } from "../utils/cn";
+import { Avatar } from "./Avatar";
+
+const MENU_ITEM_CLASS = cn(
+  "block w-full rounded px-2 py-1.5 text-left text-sm",
+  "cursor-pointer transition-colors hover:bg-hover",
+);
 
 /**
- * A round button with the first letter of the username. It opens a small
- * menu with the username and "Log out". Clicking outside or pressing Escape
- * closes it.
+ * A round button with the profile picture, or the default one. It opens a small menu with the names, a link to the
+ * profile, and "Log out". Clicking outside or pressing Escape closes it.
  */
-export function AccountMenu({ username }: { username: string }) {
+export function AccountMenu({ user }: { user: User }) {
+  const { username, displayName, avatarUrl } = user;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -45,12 +52,11 @@ export function AccountMenu({ username }: { username: string }) {
         aria-label={`Account: ${username}`}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
         className={cn(
-          "flex size-8 items-center justify-center rounded-full",
-          "bg-accent font-semibold text-page uppercase",
+          "block rounded-full",
           "cursor-pointer transition-opacity hover:opacity-90",
         )}
       >
-        {username[0]}
+        <Avatar src={avatarUrl} shape="round" className="size-8" />
       </button>
       {open && (
         <div
@@ -60,15 +66,23 @@ export function AccountMenu({ username }: { username: string }) {
             "rounded-md border border-border bg-surface shadow-md",
           )}
         >
-          <p className="truncate px-2 py-1.5 text-sm font-medium">{username}</p>
+          <div className="px-2 py-1.5">
+            <p className="truncate text-sm font-medium">
+              {displayName ?? username}
+            </p>
+            {displayName && (
+              <p className="truncate text-xs text-muted">@{username}</p>
+            )}
+          </div>
+          <Link
+            to={`/u/${username}`}
+            onClick={() => setOpen(false)}
+            className={MENU_ITEM_CLASS}
+          >
+            Your profile
+          </Link>
           <Form method="post" action="/logout">
-            <button
-              type="submit"
-              className={cn(
-                "w-full rounded px-2 py-1.5 text-left text-sm",
-                "cursor-pointer transition-colors hover:bg-hover",
-              )}
-            >
+            <button type="submit" className={MENU_ITEM_CLASS}>
               Log out
             </button>
           </Form>

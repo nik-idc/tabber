@@ -173,6 +173,8 @@ describe("log in", () => {
         id: expect.any(String),
         username: "nik",
         email: "nik@example.com",
+        displayName: null,
+        avatarUrl: null,
         createdAt: expect.any(String),
       });
       const setCookie = sessionSetCookie(response);
