@@ -10,6 +10,8 @@ const YES_DELAY_MS = 300;
 type ConfirmProps = {
   /** The question. Optional, for when the context already makes it clear. */
   message?: ReactNode;
+  /** More about what "Yes" does, in smaller text below the question. */
+  detail?: ReactNode;
   onYes: () => void;
   /** Also called when the user presses Escape. */
   onNo: () => void;
@@ -21,6 +23,11 @@ type ConfirmProps = {
    * line, with buttons as tall as the ones it replaces.
    */
   layout?: "card" | "row";
+  /**
+   * Replaces the look of "Yes" and "No" in a row, to match the buttons
+   * around it. By default they look like the page's bordered buttons.
+   */
+  rowButtonClassName?: string;
   className?: string;
 };
 
@@ -31,19 +38,21 @@ type ConfirmProps = {
  */
 export function Confirm({
   message,
+  detail,
   onYes,
   onNo,
   danger = false,
   layout = "card",
+  rowButtonClassName = "rounded-md border border-border px-3 py-1.5 font-medium",
   className,
 }: ConfirmProps) {
   const isRow = layout === "row";
-  // In a row, bordered like the page's other buttons, so the row keeps its
-  // height.
+  // In a row, like the buttons around it, so the row keeps its height.
   const buttonClass = isRow
-    ? "rounded-md border border-border px-3 py-1.5 font-medium"
+    ? rowButtonClassName
     : "rounded-md px-2 py-1 text-sm";
   const messageId = useId();
+  const detailId = useId();
   const [isYesReady, setIsYesReady] = useState(false);
 
   // A timer lives outside React, so it's started in an effect. The returned
@@ -57,6 +66,7 @@ export function Confirm({
     <div
       role="group"
       aria-labelledby={message ? messageId : undefined}
+      aria-describedby={detail ? detailId : undefined}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           onNo();
@@ -69,15 +79,35 @@ export function Confirm({
         className,
       )}
     >
-      {message && (
-        <p
-          id={messageId}
+      {(message || detail) && (
+        // In a row, the detail goes next to the question when there's room,
+        // so the row doesn't get taller.
+        <div
           className={
-            isRow ? "font-medium" : "line-clamp-2 text-center break-words"
+            isRow
+              ? "flex flex-wrap items-baseline gap-x-2"
+              : "flex flex-col gap-1"
           }
         >
-          {message}
-        </p>
+          {message && (
+            <p
+              id={messageId}
+              className={
+                isRow ? "font-medium" : "line-clamp-2 text-center break-words"
+              }
+            >
+              {message}
+            </p>
+          )}
+          {detail && (
+            <p
+              id={detailId}
+              className={cn("text-sm text-muted", !isRow && "text-center")}
+            >
+              {detail}
+            </p>
+          )}
+        </div>
       )}
       <div className={isRow ? "flex gap-2" : "flex justify-between"}>
         <button

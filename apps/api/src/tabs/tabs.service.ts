@@ -15,11 +15,15 @@ import {
 } from "@tabber/shared/tabs";
 import {
   Visibility as DbVisibility,
-  type Prisma,
+  Prisma,
 } from "../generated/prisma/client.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { ScoreCheckerService } from "./score-checker.service.js";
-import type { SaveScoreInput, UpdateTabInput } from "./tabs.schemas.js";
+import type {
+  CreateTabInput,
+  SaveScoreInput,
+  UpdateTabInput,
+} from "./tabs.schemas.js";
 
 /** The columns of a tab list: everything but the score. */
 const SUMMARY_FIELDS = {
@@ -82,6 +86,17 @@ function withTitleAndArtist(checked: unknown) {
 }
 
 /**
+ * A date sent by the browser, but never later than now: the browser's clock
+ * may be ahead. Undefined stays undefined, so the database uses now.
+ */
+function notInFuture(iso: string | undefined): Date | undefined {
+  if (iso === undefined) return undefined;
+  const now = new Date();
+  const date = new Date(iso);
+  return date > now ? now : date;
+}
+
+/**
  * A number between `before` and `after`. Either one is missing at the start
  * or end of the list. Returns undefined if there's no number between them.
  * The same rule as the browser's tabs (apps/web/src/data/local/tabs.ts).
@@ -118,8 +133,15 @@ export class TabsService {
     return rows.map(toSummary);
   }
 
-  /** Creates a tab from a score. It goes first in the custom order. */
-  async create(ownerId: string, score: unknown): Promise<CloudTabSummary> {
+  /**
+   * Creates a tab from a score. It goes first in the custom order. A tab
+   * moved from the browser also brings its id and dates. Refused with 409 if
+   * the id is taken.
+   */
+  async create(
+    ownerId: string,
+    { score, id, createdAt, updatedAt }: CreateTabInput,
+  ): Promise<CloudTabSummary> {
     const checked = withTitleAndArtist(await this.scores.check(score));
     // Tabs in the trash count too: one restored later keeps its old
     // position, and this way it doesn't share it with the new tab.
@@ -128,14 +150,29 @@ export class TabsService {
       select: { position: true },
       orderBy: { position: "asc" },
     });
-    const row = await this.prisma.tab.create({
-      data: {
-        ownerId,
-        ...checked,
-        position: first ? first.position - 1 : 0,
-      },
-      select: SUMMARY_FIELDS,
-    });
+    let row;
+    try {
+      row = await this.prisma.tab.create({
+        data: {
+          id,
+          ownerId,
+          ...checked,
+          position: first ? first.position - 1 : 0,
+          createdAt: notInFuture(createdAt),
+          updatedAt: notInFuture(updatedAt),
+        },
+        select: SUMMARY_FIELDS,
+      });
+    } catch (error) {
+      // P2002: a unique column clashed, here the id.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictException("A tab with this id already exists.");
+      }
+      throw error;
+    }
     return toSummary(row);
   }
 

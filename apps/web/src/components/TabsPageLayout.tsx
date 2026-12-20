@@ -16,6 +16,14 @@ export const PAGE_BUTTON_CLASS = cn(
   "cursor-pointer transition-colors hover:bg-surface",
 );
 
+/** The look of the page's main button, such as New tab. */
+export const PRIMARY_BUTTON_CLASS = cn(
+  // The invisible border makes it as tall as the bordered buttons.
+  "rounded-md border border-transparent bg-accent px-3 py-1.5",
+  "cursor-pointer font-medium text-page",
+  "transition-opacity hover:opacity-90 disabled:opacity-50",
+);
+
 type ListKey = "account" | "device";
 
 /**

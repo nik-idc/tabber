@@ -87,10 +87,16 @@ export async function getTab(id: string): Promise<OpenedTab | undefined> {
   };
 }
 
-/** Creates a tab with this score. It goes first in the custom order. */
-export async function createTab(score: SerializedScoreV1): Promise<TabSummary> {
+/**
+ * Creates a tab with this score. It goes first in the custom order. A tab
+ * moved from the browser passes `kept`: its id and dates.
+ */
+export async function createTab(
+  score: SerializedScoreV1,
+  kept?: { id: string; createdAt: string; updatedAt: string },
+): Promise<TabSummary> {
   const response = await apiRequest("POST", "/tabs", {
-    body: { score },
+    body: { score, ...kept },
     zip: true,
   });
   return toSummary((await response.json()) as CloudTabSummary);

@@ -151,6 +151,42 @@ export function updateTab(
     : local.updateTab(id, changes);
 }
 
+/**
+ * Moves a tab from this browser into the account. It keeps its id, so links
+ * to it still work, and its dates. The browser's copy is deleted only after
+ * the account has the tab: if the upload fails, the tab stays here.
+ */
+export async function moveToAccount(id: string): Promise<void> {
+  const found = await local.getTabAndScore(id);
+  if (!found) throw new Error(`Tab ${id} doesn't exist.`);
+  const { tab, score } = found;
+  await cloud.createTab(score, {
+    id,
+    createdAt: tab.createdAt,
+    updatedAt: tab.updatedAt,
+  });
+  // Not to the trash: the tab isn't deleted, it's in the account now.
+  await local.deleteForever(id);
+}
+
+/**
+ * Moves every tab in this browser into the account, except the ones in the
+ * trash. They keep their order, above the account's other tabs. Stops at
+ * the first tab that fails; the ones before it stay moved.
+ * `onProgress(done, total)` is called before each tab.
+ */
+export async function moveAllToAccount(
+  onProgress: (done: number, total: number) => void,
+): Promise<void> {
+  const tabs = await local.listTabs("custom");
+  // Each new account tab goes first, so the last one is moved first.
+  const reversed = tabs.toReversed();
+  for (const [done, tab] of reversed.entries()) {
+    onProgress(done, tabs.length);
+    await moveToAccount(tab.id);
+  }
+}
+
 /** Who can open an account tab. Local tabs can't be shared. */
 export function setVisibility(id: string, visibility: Visibility) {
   return cloud.updateTab(id, { visibility });

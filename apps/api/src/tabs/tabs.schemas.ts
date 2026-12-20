@@ -3,7 +3,15 @@ import { z } from "zod";
 
 // The score is checked by TabUI (ScoreCheckerService), not here.
 
-export const createTabSchema = z.object({ score: z.unknown() });
+export const createTabSchema = z.object({
+  score: z.unknown(),
+  // Only for tabs moved from the browser into the account: they keep their
+  // id, so links to them still work, and their dates. Dates in the future
+  // become now (see TabsService.create).
+  id: z.uuid().optional(),
+  createdAt: z.iso.datetime().optional(),
+  updatedAt: z.iso.datetime().optional(),
+});
 export type CreateTabInput = z.output<typeof createTabSchema>;
 
 export const saveScoreSchema = z.object({
